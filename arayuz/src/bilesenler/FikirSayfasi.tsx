@@ -7,6 +7,7 @@ import { SohbetPaneli } from "./SohbetPaneli";
 import { git, useYokla } from "../kullan";
 import { DosyaGorunumu } from "./DosyaGorunumu";
 import { GelisimPaneli } from "./GelisimPaneli";
+import { DenePaneli } from "./DenePaneli";
 import { KararPaneli } from "./KararPaneli";
 import { Petek } from "./Petek";
 import { PlanTablosu } from "./PlanTablosu";
@@ -182,7 +183,8 @@ export function FikirSayfasi({ id, durum, ajanAdlari, onDegisti }: Props) {
 
       {f.durum === "bekliyor" && veri.bekleme && (veri.bekleme.sebep === "ajan_sorusu"
         ? <SoruPaneli key={veri.bekleme.adim_id} fikirId={id} bekleme={veri.bekleme} onBitti={bitti} />
-        : <KararPaneli key={veri.bekleme.adim_id} fikirId={id} bekleme={veri.bekleme} onBitti={bitti} />)}
+        : <KararPaneli key={veri.bekleme.adim_id} fikirId={id} bekleme={veri.bekleme} onBitti={bitti}
+            ek={veri.dene_acik ? <DenePaneli fikirId={id} detay={veri} onBitti={() => void yenile()} /> : null} />)}
       <SohbetPaneli fikirId={id} detay={veri} onBitti={bitti} />
       {veri.plan && <PlanTablosu plan={veri.plan} onSec={(a) => setOdak(a)} />}
       {f.durum === "tamamlandi" && f.proje && veri.yama && (

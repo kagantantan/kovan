@@ -37,6 +37,24 @@ export interface YerelMotorAyari {
 
 export type MotorAyari = YerelMotorAyari | UyumluMotorAyari;
 
+/**
+ * Kovan'ın kendisinin koşturduğu komutların (test komutu, teslimdeki deneme) ortamı. Bu komutlar ajanın yazdığı kodu
+ * çalıştırır; anahtar taşıyan değişkenler (KOVAN_LLM_ANAHTAR ve ayardaki anahtar_degiskeni adları) silinir ki kod
+ * anahtarı okuyup çıktıya, oradan da isteme ya da günlüğe taşıyamasın.
+ */
+export function komutOrtami(motorlar: Record<string, MotorAyari>, kaynak: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const env = { ...kaynak };
+  for (const ad of anahtarDegiskenleri(motorlar)) delete env[ad];
+  return env;
+}
+
+/** Anahtar taşıyan ortam değişkenlerinin adları: KOVAN_LLM_ANAHTAR ve ayardaki her anahtar_degiskeni. Claude ve Ollama motorları da bunları silerek başlar. */
+export function anahtarDegiskenleri(motorlar: Record<string, MotorAyari>): string[] {
+  const l = ["KOVAN_LLM_ANAHTAR"];
+  for (const m of Object.values(motorlar)) if (m.tur === "openai" && m.anahtar_degiskeni && !l.includes(m.anahtar_degiskeni)) l.push(m.anahtar_degiskeni);
+  return l;
+}
+
 /** Dış ayarla değiştirilebilen kart alanları. Araçlar, izinler ve sistem promptu kartta kalır: yetki dışarıdan genişletilmez. */
 export const KART_AYAR_ALANLARI = ["motor", "model", "yerel_model", "sure_dk", "butce_usd", "efor"] as const;
 export type KartAyari = Partial<Record<(typeof KART_AYAR_ALANLARI)[number], string | number | null>>;

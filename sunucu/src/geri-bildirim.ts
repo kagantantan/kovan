@@ -161,6 +161,49 @@ export function gecenTestler(cikti: string, enFazla = 40): string[] {
   return l;
 }
 
+/** Ölçüt etiketi: iş kartının 1. ölçütü K1, 2. ölçütü K2 … Kabul testi ajanı test adını bununla başlatır. */
+const OLCUT_ETIKETI = /(?<![\p{L}\p{N}_])K(\d{1,2})(?!\d)/gu;
+
+/** Metindeki ölçüt etiketlerinin numaraları (tekrarsız, sıralı). */
+export function olcutEtiketleri(metin: string): number[] {
+  const l = new Set<number>();
+  for (const m of (metin ?? "").matchAll(OLCUT_ETIKETI)) l.add(Number(m[1]));
+  return [...l].sort((a, b) => a - b);
+}
+
+export interface OlcutKaniti {
+  no: number;            // 1'den başlar; etiketi K<no>
+  olcut: string;
+  gecen: string[];       // son yeşil koşuda geçen ve bu etiketi taşıyan testler
+  kaynakta: string[];    // kilitli test dosyalarında etiketin geçtiği yerler (dosya:satır); koşucu test adını yazmıyorsa kanıt budur
+}
+
+/**
+ * Teslimde "neyi kabul ediyorum" sorusunun cevabı: her kabul ölçütünün yanında onu sınayan test. Eşleme test adındaki
+ * ölçüt etiketiyle (K1, K2 …) yapılır; adı yazmayan koşucularda (ör. Maven) kilitli test dosyasındaki etiket kanıttır.
+ * etiketli: en az bir ölçüt bir testle eşlendi (hiçbiri eşlenmediyse testler etiketsiz yazılmış demektir).
+ */
+export function olcutKanitlari(kabul: string[], gecen: string[], kaynak: { yol: string; satirlar: string[] }[]):
+  { olcutler: OlcutKaniti[]; bagsiz: string[]; etiketli: boolean } {
+  const olcutler = kabul.map((olcut, i): OlcutKaniti => ({ no: i + 1, olcut, gecen: [], kaynakta: [] }));
+  const bul = (no: number) => olcutler[no - 1];
+  const bagsiz: string[] = [];
+  for (const ad of gecen) {
+    const numaralar = olcutEtiketleri(ad).filter((n) => bul(n));
+    if (!numaralar.length) bagsiz.push(ad);
+    for (const n of numaralar) bul(n).gecen.push(ad);
+  }
+  for (const { yol, satirlar } of kaynak) {
+    satirlar.forEach((s, i) => {
+      for (const n of olcutEtiketleri(s)) {
+        const o = bul(n);
+        if (o && o.kaynakta.length < 3 && !o.kaynakta.some((x) => x.startsWith(`${yol}:`))) o.kaynakta.push(`${yol}:${i + 1}`);
+      }
+    });
+  }
+  return { olcutler, bagsiz, etiketli: olcutler.some((o) => o.gecen.length || o.kaynakta.length) };
+}
+
 /** Bir turda denenen ve işe yaramayan yol; sonraki turun istemine girer ki ajan aynı yolu yinelemesin. */
 export interface Denenen {
   asama_id: string;

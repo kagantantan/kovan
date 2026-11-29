@@ -253,7 +253,8 @@ Derin planlama bilerek pahalı: kod yazılmadan önce kapsam, analiz, plan ve te
 | **Test betiği** | kilit + tek izin | Yalın akışta onayladığın test komutu kilitli `kod/kovan-test.sh` betiğine yazılır; ajan kartındaki izinlere ek olarak yalnızca `bash kovan-test.sh` koşabilir. Betiği değiştirirse geri alınır ve ihlal kaydedilir; hükmü yine Kovan'ın kendi koşusu verir |
 | **Projeye dokunmama** | kopya + yama | Verdiğin klasöre ve sürüm kontrolüne yazılmaz; sır taşıyabilecek dosyalar (`.env`, anahtar, sertifika) kopyalanmaz |
 | **Hepsi yerel** | motor seçimi | Oylar ve onaylar dahil hiçbir çağrı buluta gitmez; yerel motor yoksa iş durur, Claude'a düşülmez |
-| **Kurum LLM'inde araçlar** | Kovan'ın ajan döngüsü | Yollar çalışma dizinine hapsedilir (`..`, mutlak yol, sembolik bağ); Bash yalnızca kartın izinli kalıplarına uyan komutları çalıştırır, `$( )` reddedilir; API anahtarı istemde, günlükte ve Bash'in ortamında yok |
+| **Kurum LLM'inde araçlar** | Kovan'ın ajan döngüsü | Yollar çalışma dizinine hapsedilir (`..`, mutlak yol, sembolik bağ); Bash yalnızca kartın izinli kalıplarına uyan komutları çalıştırır, `$( )` reddedilir; API anahtarı istemde, günlükte, Bash'in ortamında ve Kovan'ın koşturduğu komutların (test komutu, teslimdeki deneme) ortamında yok |
+| **Anahtarsız ortam** | motorlar + orkestratör | Kurum LLM'inin anahtarını taşıyan değişkenler (`KOVAN_LLM_ANAHTAR`, ayardaki `anahtar_degiskeni`) ajanın yazdığı kodu çalıştıran hiçbir sürece geçmez: Kovan'ın ajan döngüsündeki Bash, test komutu, teslimdeki deneme ve `claude` CLI'ını başlatan Claude ve Ollama motorları (hibrit kurulumda) |
 | **Plan biçimi** | `kovan-plan` denetimi | Kalem kimlikleri, yazılımcı, bağımlılık ve döngü sistemce denetlenir; bozuk plan onay kuruluna gitmeden düzeltmeye döner |
 | Süre, bütçe, tur | orkestratör | Takılan adım durdurulur; sınırda karar sana kalır |
 | Önizleme yalıtımı | sandbox CSP | Ajanın yazdığı HTML, Kovan'a senin adına istek atamaz |
@@ -593,6 +594,7 @@ KAPI 2        yamayı ve kanıtı incelersin: kabul ya da notunla geri gönder
 | Test komutu | Sen onaylarsın ya da yazarsın; ajan çıktısından komut alınıp koşturulmaz. Kovan komutu kilitli bir betiğe (`kod/kovan-test.sh`) yazar; ajan testleri onunla kendisi koşup sonucu görebilir (betik son satırda çıkış kodunu yazar) |
 | Yazma alanı | Ajanların dokunabileceği tek yer. İş tek taraftadır (BE ya da FE) |
 | Test alanı | Kabul testlerinin yazılıp kilitlendiği klasör |
+| Deneme komutu | İsteğe bağlı. İş bir komutla çalıştırılabiliyorsa (komut satırı aracı, `main`) ajan önerir, sen onaylar ya da "Deneme komutu yok" dersin; teslimde işi onunla denersin ([Teslimde dene](#teslimde-dene)). Ajan önermediyse sorulmaz; komutu teslimde yazabilirsin |
 
 Ölçütleri ya da yazma alanını onaylamazsan notunu yazarsın; iş kartı notunla yeniden yazılır ve iş kart onaylanmadan başlamaz. İsteği ne kadar kesin yazarsan kart o kadar doğru çıkar.
 
@@ -611,7 +613,42 @@ KAPI 2        yamayı ve kanıtı incelersin: kabul ya da notunla geri gönder
 
 Kabul kapısında yamanın yanında `cikti/degisiklik-notu.md` gelir. Bu notu ajan yazmaz; kayıtlardan derlenir: istek, iş kartı, değişen dosyalar, her denetimin son sonucu (baz çizgisi, önce kırmızı, bütün testler), son yeşil koşuda geçen testlerin adları, tur sayıları, ajanın kendi notu, denenip işe yaramayanlar ve harcanan çağrı ile token. Amaç, senin inceleme süreni kısaltmak.
 
-Teslim özeti neyi kabul ettiğini ve çalıştığının kanıtını yan yana gösterir: iş kartının kabul ölçütleri ve son yeşil koşuda geçen testler (✔ ad). Test koşucusu ad yazmıyorsa (Maven, Gradle) yalnızca sayılar görünür.
+Teslim özeti neyi kabul ettiğini ve çalıştığının kanıtını yan yana gösterir: her kabul ölçütünün altında onu sınayan test. Kabul testi ajanı her testin adını ölçütün etiketiyle başlatır (1. ölçüt `K1`, 2. ölçüt `K2` …); Kovan son yeşil koşuda geçen testleri bu etiketle ölçütlere bağlar.
+
+| Teslim özetinde | Anlamı |
+|---|---|
+| `✔ K2 kalan kuruş son taksite eklenir` | Bu ölçütü sınayan test son yeşil koşuda geçti |
+| `✔ kilitli testte (proje/test/...:12); son koşu yeşil` | Koşucu test adlarını yazmıyor (Maven, Gradle); etiket kilitli test dosyasında bulundu ve bütün testler yeşil |
+| `— bu ölçütü sınayan test bulunamadı` | Bu ölçütün etiketini taşıyan test yok. Kabul etmeden önce bak: ölçüt test edilmemiş olabilir |
+| Ölçüte bağlanmamış geçen testler | Etiketsiz testler: projenin mevcut testleri ya da ajanın ek testleri |
+
+Hiçbir test etiketli değilse (eski kayıtlar, etiketi yazmayan model) ölçütler ve geçen testler eskisi gibi ayrı ayrı listelenir ve eşlenemediği yazılır. Kanıt paketinde aynı eşleme "Kabul ölçütleri ve kanıtları" tablosudur.
+
+### Teslimde dene
+
+Testler işin doğru olduğunu gösterir, çalıştığını görmeni sağlamaz. Kabul kapısında, teslim özetinin altında **Dene** bölümü vardır. Girdini yazarsın, Kovan deneme komutunu koşar, çıktıyı görürsün.
+
+```
+Komut   node cli.mjs                                    [Değiştir]
+Girdi   merhaba   dünya                                 (stdin'e gider)
+        [Çalıştır]
+Sonuç   Çıkış kodu 0 · 0,1 sn
+        2
+```
+
+- **Komut senin onayından gelir.** İş kartında onayladığın ya da teslimde yazdığın tek satırlık komut koşar. Teslimde değiştirmek karar defterine geçer. İstek yalnızca girdiyi taşır; içinde bir komut olsa da yok sayılır.
+- **Girdi stdin'e gider.** Komut satırına karışmaz.
+- **Geçici kopyada koşar.** Yamalı proje her denemede yeniden kopyalanır (bağımlılık klasörleri bağlanır) ve deneme bitince silinir. Projene, çalışma kopyasına ve yamaya dokunmaz.
+- **Sınırlar:**
+  - Süre: 30 sn.
+  - Çıktı: 64.000 karakter.
+  - Girdi: 20.000 karakter.
+  - Aynı anda tek deneme.
+  - Yalnızca kabul kapısında açıktır.
+- **Ortamında anahtar yok.** Test komutu gibi, Kovan'ın ortamındaki API anahtarı değişkenleri silinmiş olarak koşar.
+- **Kanıt paketine yazılır.** Her deneme (komut, girdi, çıktı, çıkış kodu) "Senin denemelerin" bölümüne eklenir. Deneme komutu var ama denemeden kabul ettiysen orada "teslimde denenmedi" yazar. Deneme kabulü engellemez.
+
+İş yalnızca bir modülse (çalıştırılacak giriş noktası yoksa) testler ve ölçüt ↔ test eşlemesi kanıttır. Çalıştırıp görmek istiyorsan bunu isteğe yaz: "kelime sayan bir komut satırı aracı yaz: `node say.mjs` stdin'deki metnin kelime sayısını yazsın". Kart bunu kabul ölçütü ve deneme komutu yapar.
 
 ### Boş projeyle başlamak
 
@@ -634,7 +671,7 @@ Klasör vermeden de başlayabilirsin: **Boş projeyle başla**. Küçük bir ser
 
 ### Korunan sınırlar
 
-Yalın akış kurulu kaldırır, sınırları kaldırmaz. Verdiğin klasöre ve sürüm kontrolüne yazılmaz, çıktı yalnızca yamadır; yazma alanı ve kilitli testler orkestratörde denetlenir; araçlarda yol hapsi ve Bash izin kalıpları aynıdır; sır taşıyabilecek dosyalar kopyalanmaz. Tek ek izin, onayladığın test komutunu taşıyan kilitli betiği koşmaktır (`bash kovan-test.sh`). Ayrıntı: [Sınır modeli](#sınır-modeli-katmanlı-savunma).
+Yalın akış kurulu kaldırır, sınırları kaldırmaz. Verdiğin klasöre ve sürüm kontrolüne yazılmaz, çıktı yalnızca yamadır; yazma alanı ve kilitli testler orkestratörde denetlenir; araçlarda yol hapsi ve Bash izin kalıpları aynıdır; sır taşıyabilecek dosyalar kopyalanmaz. Tek ek izin, onayladığın test komutunu taşıyan kilitli betiği koşmaktır (`bash kovan-test.sh`). Teslimdeki deneme ajana izin vermez: onayladığın komutu Kovan, senin isteğinle, geçici bir kopyada ve anahtarsız ortamda koşar. Ayrıntı: [Sınır modeli](#sınır-modeli-katmanlı-savunma).
 
 ### Bilinen sınırlar
 
@@ -643,6 +680,7 @@ Yalın akış kurulu kaldırır, sınırları kaldırmaz. Verdiğin klasöre ve 
 - **Kabul testine dönüş ve "kilitlenirken kırmızı değildi" işareti gerçek modelle sınanmadı.** İkisi de yalnızca kırmızı bir turda devreye girer; düzeltmelerden sonraki küçük ölçümde (8 deneme, hepsi geçti) kırmızı tur olmadı. Deneme motoru ve betikli testlerle sınandılar. Soru yolu ve çıkış kodunu yazan test betiği o ölçümde çalıştı (ayrıntı `sinav/BENIOKU.md`).
 - **Soru cevabının hakemi yalnızca atıf denetimidir.** Atıfın gerçek satıra gittiği sınanır; iddianın doğru olduğu sınanmaz.
 - **Kod ve güvenlik incelemesi yok.** Hakem testlerdir; yamayı sen incelersin.
+- **Teslimde dene yalnızca kısa komutlar içindir.** Port açan servisler (web sunucusu) ve HTML önizleme yalın akışta henüz yok. Modül işinde deneme betiği yazılmaz. Dene ve ölçüt ↔ test eşlemesi yalnızca deneme motoru ve betikli testlerle sınandı; modelin test adlarına etiketi yazıp yazmadığı ölçülmedi. Geçici kopya büyük projede yavaş olabilir; ölçülmedi.
 - **İş tek taraftadır** ve birimlere bölünmez; büyük iş için işi kendin böl.
 - **Proje her işte yeniden okunur.** Projeyi bir kez anlayıp sonraki işlerde kullanan harita henüz yok.
 
@@ -1065,6 +1103,10 @@ Claude Code ile geliştiriyorsan proje kuralları ve yapı `CLAUDE.md`'de; kişi
 | "Çalışan bir fikir silinemez; önce durdur." | Fikir ekranında **Durdur**, sonra **Sil** |
 | "İstem modelin bağlamına sığmıyor" | Yerel ya da kurum modelinin bağlamı bu aşamanın girdisine yetmiyor; Kovan istemi kırptırmak yerine durdu. Daha büyük bağlamlı model kullan (motor ayarında `baglam_token`'ı da güncelle) ya da aşamayı Hibrit modda Claude'a ver |
 | İş kalemi tur sınırında ve yazılımcı "Test şüphesi" bildiriyor (kilitli testin kendisi hatalı) | **Kabul testine geri gönder**'i seç ve testte neyin yanlış olduğunu nota yaz. Kalemin kabul testi notla yeniden açılır, Test Otomasyon düzeltir, onay kurulu bakar, test yeniden kilitlenir; yazılan kod korunur ve iş kalemi yeniden doğrulanır. Kilitli testi elle değiştirme: Kovan geri alır |
+| "Deneme yalnızca kabul kapısında yapılabilir" | Dene, iş bitip kararını beklerken açıktır. İş sürerken ya da kabul edildikten sonra kapalıdır |
+| "Deneme komutu yok" | İş kartında deneme komutu onaylanmadı. Teslim ekranındaki Dene bölümünde komutu yaz ve kaydet |
+| Dene "Süre sınırında durduruldu" | Komut 30 sn'de bitmedi. Komut girdi bekliyor olabilir (girdiyi yaz) ya da sürekli çalışan bir servis olabilir; servis denemesi henüz yok |
+| Teslim özetinde "bu ölçütü sınayan test bulunamadı" | O ölçütün etiketini (`K3` gibi) taşıyan test yok. Ölçüt test edilmemiş olabilir: notunla **Geri gönder** ya da yamayı incele |
 | "Belge bütünlüğü: GEÇERSİZ" | Ajan revizyonda belgeyi kısmen ya da baştan yazdı; önceki sürüm geri kondu, bulgu ajana döndü. Genelde sonraki turda düzelir |
 | "No test files found" ve altında `include: sunucu/test/**/*.test.ts` | Projenin Vitest'i ayar dosyasını üst klasörlerde arıyor ve Kovan'ın kendi `vitest.config.ts`'ini buluyordu. Kovan artık her fikrin klasörüne aramayı durduran boş bir `vitest.config.mjs` koyar; bu sürümden önce başlamış fikirde de ilk test komutundan önce konur |
 | "Kırmızı (çıkış kodu 0, ama "Test Files  2 failed")" | Test betiği hatayı yutuyor (`\|\| exit 0`, `\|\| true`). Kovan çıktıdaki başarısız testi esas alır; betiği düzelttir |
@@ -1163,6 +1205,8 @@ Kullanım sütunu Claude Code'un tahminidir. Abonelikte faturalanmaz ama kullan�
 - [x] Ölçümün gösterdiği düzeltmeler: aynı hata durağında kabul testine geri gönderme, "kilitlenirken kırmızı değildi" işareti, soru yolu, iş kartında serbest metnin YAML'ı bozmaması, çıkış kodunu yazan test betiği
 - [x] Yerel modelle ilk uçtan uca koşunun gösterdikleri: kırmızı özette fırlatılan hata, sınır notlarından bağımsız hata imzası, testin kendi yükleme hatası (önce kırmızıda geçersiz, kod aşamasında hemen sana), teslimde kabul ölçütleri ve geçen testler
 - [x] Düzeltmelerin küçük yeniden ölçümü (8 deneme): soru yolu ve test betiği çalıştı
+- [x] Teslimde dene: ölçüt ↔ test eşlemesi (K1, K2 …), onaylı deneme komutu geçici kopyada, kanıt paketinde denemeler; test komutu, deneme ve `claude` CLI'ı (Claude, Ollama motorları) anahtarsız ortamda
+- [ ] Teslimde dene, devamı: yalın akışta HTML önizleme, modül işinde deneme betiği, port açan servis denemesi
 - [ ] Kabul testine dönüşün gerçek modelle sınanması (kırmızı tur gerektirir; sınavda vekil kuralı ya da bilerek yanlış test)
 - [x] Daha zor sınav görevleri: yanıltıcı mevcut test, belirsiz istek, ortak yardımcı tuzağı, çok dosyalı değişiklik, belgesi koddan ayrışan soru
 - [x] Zor görevlerin ilk ölçümü (Claude, birer deneme): 5/5

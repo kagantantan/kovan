@@ -6,7 +6,9 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { MotorAyari } from "../src/ayarlar.js";
 import { ClaudeMotoru, jsonCikar, KARAR_SEMASI, OllamaMotoru, soruCikar, sorulariDogrula, type AjanCagrisi } from "../src/motor.js";
+import { kovanOlustur } from "./yardimci/ortam.js";
 
 const SAHTE = path.join(path.dirname(fileURLToPath(import.meta.url)), "yardimci", "sahte-claude.mjs");
 const dizin = fs.mkdtempSync(path.join(os.tmpdir(), "kovan-motor-"));
@@ -57,6 +59,32 @@ describe("Claude motoru", () => {
 
     await new ClaudeMotoru(SAHTE, false).calistir(cagri());
     expect(sonKayit().env.ANTHROPIC_API_KEY).toBe("sk-test");          // ayar kapalıysa dokunmaz
+  });
+
+  it("kurum anahtarının değişkenleri claude CLI'a (oradan ajanın Bash'ine) geçmez; Claude'un kendi anahtarı ayar kapalıyken korunur", async () => {
+    Object.assign(process.env, { KOVAN_LLM_ANAHTAR: "k1", KURUM_TEST_ANAHTARI: "k2", ANTHROPIC_API_KEY: "sk-test" });
+    await new ClaudeMotoru(SAHTE, true).calistir(cagri());
+    expect(sonKayit().env).toMatchObject({ KOVAN_LLM_ANAHTAR: null, KURUM_TEST_ANAHTARI: "k2" });   // varsayılan: yalnızca KOVAN_LLM_ANAHTAR
+    await new ClaudeMotoru(SAHTE, true, ["KOVAN_LLM_ANAHTAR", "KURUM_TEST_ANAHTARI"]).calistir(cagri());
+    expect(sonKayit().env).toMatchObject({ KOVAN_LLM_ANAHTAR: null, KURUM_TEST_ANAHTARI: null, ANTHROPIC_API_KEY: null });
+    await new ClaudeMotoru(SAHTE, false, ["KOVAN_LLM_ANAHTAR", "KURUM_TEST_ANAHTARI", "ANTHROPIC_API_KEY"]).calistir(cagri());
+    expect(sonKayit().env).toMatchObject({ KOVAN_LLM_ANAHTAR: null, KURUM_TEST_ANAHTARI: null, ANTHROPIC_API_KEY: "sk-test" });
+  });
+
+  it("kurulum, ayardaki anahtar_degiskeni adlarını Claude ve Ollama motorlarına verir (hibrit: kurum LLM'i ile Claude yan yana)", async () => {
+    const kurum = { tur: "openai", adres: "http://llm.kurum.local/v1", model: "qwen", anahtar_degiskeni: "KURUM_TEST_ANAHTARI", anahtar_dosyasi: null,
+      anahtar_basligi: "Authorization", ek_basliklar: {}, ca_dosyasi: null, arac_bicimi: "otomatik", sicaklik: null, istek_sure_dk: null, dusunme: null,
+      baglam_token: 32_768, en_fazla_tur: 100, yerel: true } as MotorAyari;
+    const k = await kovanOlustur({ motorlar: null, ayar: { claude: true, claude_yolu: SAHTE,
+      motorlar: { "qwen-yerel": { tur: "ollama", adres: "http://127.0.0.1:9", model: "qwen3:8b" }, kurum } } });
+    try {
+      Object.assign(process.env, { KOVAN_LLM_ANAHTAR: "k1", KURUM_TEST_ANAHTARI: "k2" });
+      await k.motorlar.get("claude")!.calistir(cagri());
+      expect(sonKayit().env).toMatchObject({ KOVAN_LLM_ANAHTAR: null, KURUM_TEST_ANAHTARI: null });
+      expect((k.motorlar.get("qwen-yerel") as unknown as { gizliDegiskenler: string[] }).gizliDegiskenler).toEqual(["KOVAN_LLM_ANAHTAR", "KURUM_TEST_ANAHTARI"]);
+    } finally {
+      await k.ork.kapat();
+    }
   });
 
   it("inceleme: araç yok, şema var; üretim: araçlar, izinli komutlar, düzenleme izni, efor", async () => {
@@ -156,15 +184,16 @@ describe("Yerel motor (Ollama)", () => {
     expect(kapali.hata).toMatch(/ulaşılamadı/);
   });
 
-  it("yerel çağrı Ollama'ya yönlenir; $ bütçe, efor ve şema bayrağı gönderilmez; maliyet sıfır", async () => {
+  it("yerel çağrı Ollama'ya yönlenir; $ bütçe, efor ve şema bayrağı gönderilmez; maliyet sıfır; kurum anahtarı geçmez", async () => {
     process.env.ANTHROPIC_API_KEY = "sk-gercek";
-    const m = new OllamaMotoru("qwen-yerel", adres, "qwen3-coder:30b", SAHTE);
+    Object.assign(process.env, { KOVAN_LLM_ANAHTAR: "k1", KURUM_TEST_ANAHTARI: "k2" });
+    const m = new OllamaMotoru("qwen-yerel", adres, "qwen3-coder:30b", SAHTE, ["KOVAN_LLM_ANAHTAR", "KURUM_TEST_ANAHTARI"]);
     const s = await m.calistir(cagri({ gorev_turu: "inceleme", sema: KARAR_SEMASI, efor: "high", model: "qwen3-coder:30b" }));
     const k = sonKayit();
     expect(k.env).toMatchObject({
       ANTHROPIC_BASE_URL: adres, ANTHROPIC_AUTH_TOKEN: "ollama", ANTHROPIC_API_KEY: "",
       ANTHROPIC_DEFAULT_SONNET_MODEL: "qwen3-coder:30b", CLAUDE_CODE_SUBAGENT_MODEL: "qwen3-coder:30b",
-      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", KOVAN_LLM_ANAHTAR: null, KURUM_TEST_ANAHTARI: null,
     });
     expect(k.args).not.toContain("--max-budget-usd");
     expect(k.args).not.toContain("--effort");

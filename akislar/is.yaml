@@ -13,6 +13,8 @@ yalin: true                # onay kurulu, oylama, Büyük Birader ve ara kapı y
 # döngü tur sınırını beklemeden sana çıkar. Yazılımcı kilitli testin hatalı olduğunu bildirdiyse o durakta
 # "Kabul testine geri gönder" seçeneği de gelir.
 # İstek bir soruysa (tur: soru) iş kartı, test ve kod aşamaları koşmaz: atıflı cevap doğrudan kabul kapısına gelir.
+# Kabul kapısında Dene: onayladığın deneme komutu (isteğe bağlı) yamalı projenin geçici kopyasında, senin girdinle koşar;
+# teslim özeti her kabul ölçütünü onu sınayan testle (K1, K2 … etiketi) eşler.
 
 asamalar:
   - id: kesif
@@ -28,7 +30,9 @@ asamalar:
       işe değen yerleri yaz, belge bir sayfayı geçmesin. İstekte belirsiz kalan bir iş kuralı varsa belgeyi
       yazmadan önce sorularını toplu sor. Belgenin sonuna kovan-is bloğunu ekle: tur, gerekce, kabul (işin
       bittiğini gösteren, her biri test edilebilir tek cümlelik ölçütler; istekte olmayan bir şey ekleme),
-      taraflar (tek taraf: yazma_alani ve yeni testlerin yazılacağı test_alani). Boş projede atıf gerekmez;
+      taraflar (tek taraf: yazma_alani ve yeni testlerin yazılacağı test_alani); iş bir komutla çalıştırılabiliyorsa
+      (komut satırı aracı, main) deneme: kullanıcının teslimde işi deneyeceği tek satırlık komut (girdi stdin'den
+      gelir; yalnızca modülse yazma). Boş projede atıf gerekmez;
       yazma alanı projenin tamamı (proje) olabilir. İstek yalnızca bir soruysa (kod ya da test değişikliği
       istemiyorsa) iş kartı yazma: cevabı belgede atıflarıyla ver, istekte cevap için bir biçim istendiyse ona
       uy ve kovan-is bloğuna yalnızca tur: soru ile gerekce yaz (kabul ve taraflar yazılmaz).
@@ -56,7 +60,9 @@ asamalar:
       İş kartındaki kabul ölçütlerinin her birini projenin kendi test çatısıyla teste çevir (boş projede dilin
       kendi test koşucusuyla). Testler bugünkü kodda doğru sebeple BAŞARISIZ, iş yapılınca başarılı olmalı.
       Yalnızca test alanına yaz; uygulama kodunu değiştirme. Mevcut bir test yanlış davranışı doğruluyorsa
-      özetinde belirt. Özetinde hangi ölçütü hangi testin sınadığını yaz. Beklenen değerleri iş kartındaki
+      özetinde belirt. Her testin adı sınadığı ölçütün etiketiyle başlasın: 1. ölçüt K1, 2. ölçüt K2 (ör. "K2 kalan
+      kuruş son taksite eklenir"; Java'da @DisplayName ya da metot adı); teslimde ölçüt ile test bu etiketle eşlenir.
+      Özetinde hangi ölçütü hangi testin sınadığını yaz. Beklenen değerleri iş kartındaki
       örneklerden al. Ölçütte olmayan bir sayısal örnek eklemek zorundaysan hesabı yorum satırına adım adım
       yaz ve sonucu ikinci kez denetle; yanlış bir beklenti kilitlenir ve işi durdurur. Bugünkü kodda da geçecek
       (korunan davranışı sınayan) bir test eklediysen özetinde adını ver.

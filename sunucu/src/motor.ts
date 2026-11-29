@@ -304,7 +304,11 @@ export class ClaudeMotoru implements Motor {
   hazir = false;
   hata: string | null = null;
 
-  constructor(yol = "claude", protected apiAnahtariniYoksay = true) {
+  /**
+   * gizliDegiskenler: kurum LLM'inin anahtarını taşıyan ortam değişkenleri (anahtarDegiskenleri()). claude CLI'a ve
+   * oradan ajanın Bash'ine geçmesinler diye silinir. Claude'un kendi kimlik değişkenleri (YONLENDIRME) ayar kapalıyken korunur.
+   */
+  constructor(yol = "claude", protected apiAnahtariniYoksay = true, protected gizliDegiskenler: string[] = ["KOVAN_LLM_ANAHTAR"]) {
     this.yol = claudeBul(yol);
     if (!this.yol) {
       this.hata = "claude komutu bulunamadı. Claude Code kurulu mu? Kuruluysa kovan.yaml'da claude_yolu alanına tam yolunu yaz (Terminal'de: which claude).";
@@ -312,7 +316,7 @@ export class ClaudeMotoru implements Motor {
     }
     // Sürüm/bayrak algılama alt sınıfın ortamından bağımsız (o sırada alt sınıf alanları henüz atanmadı)
     const algilama = { ...process.env };
-    for (const ad of YONLENDIRME) delete algilama[ad];
+    for (const ad of [...YONLENDIRME, ...gizliDegiskenler]) delete algilama[ad];
     const v = spawnSync(this.yol, ["--version"], { encoding: "utf8", timeout: 60_000, env: algilama });
     const h = spawnSync(this.yol, ["--help"], { encoding: "utf8", timeout: 60_000, env: algilama });
     if (v.error || h.error) { this.hata = `claude çalıştırılamadı: ${(v.error ?? h.error)?.message}`; return; }
@@ -322,8 +326,15 @@ export class ClaudeMotoru implements Motor {
     if (!this.hazir) this.hata = "claude --help çıktısında --print yok; Claude Code güncel mi?";
   }
 
-  protected ortam(): NodeJS.ProcessEnv {
+  /** Anahtarsız ortam: kurum anahtarı değişkenleri her zaman, Claude'un yönlendirme değişkenleri ayar açıksa silinir. */
+  protected temizOrtam(): NodeJS.ProcessEnv {
     const env = { ...process.env };
+    for (const ad of this.gizliDegiskenler) if (this.apiAnahtariniYoksay || !YONLENDIRME.includes(ad)) delete env[ad];
+    return env;
+  }
+
+  protected ortam(): NodeJS.ProcessEnv {
+    const env = this.temizOrtam();
     if (this.apiAnahtariniYoksay) for (const ad of YONLENDIRME) delete env[ad];
     return env;
   }
@@ -469,8 +480,8 @@ export class OllamaMotoru extends ClaudeMotoru {
   private claudeHata: string | null;
   static EN_DUSUK = [0, 14, 0];
 
-  constructor(ad: string, public adres: string, public model: string, claudeYolu = "claude") {
-    super(claudeYolu, true);
+  constructor(ad: string, public adres: string, public model: string, claudeYolu = "claude", gizliDegiskenler: string[] = ["KOVAN_LLM_ANAHTAR"]) {
+    super(claudeYolu, true, gizliDegiskenler);
     this.ad = ad;
     this.adres = adres.replace(/\/+$/, "");
     this.yapisalDestek = false;             // yerelde --json-schema'ya güvenmiyoruz; metinden JSON okunur
@@ -481,7 +492,7 @@ export class OllamaMotoru extends ClaudeMotoru {
 
   protected override ortam(): NodeJS.ProcessEnv {
     return {
-      ...process.env,
+      ...this.temizOrtam(),
       ANTHROPIC_BASE_URL: this.adres,
       ANTHROPIC_AUTH_TOKEN: "ollama",
       ANTHROPIC_API_KEY: "",

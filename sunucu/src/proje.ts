@@ -247,3 +247,26 @@ export function yamaOkuBeni(y: Yama, asilYol: string): string {
   }
   return p.join("\n") + "\n";
 }
+
+/**
+ * Teslimdeki deneme için yamalı projenin geçici kopyası: deneme çalışma kopyasına ve yamaya dokunmasın. Bağımlılık klasörleri
+ * (node_modules) kopyalanmaz, bağlanır (büyük olabilir; deneme onlara yazmaz).
+ */
+export function denemeKopyasiAl(kaynak: string, hedef: string): void {
+  const baglar: string[] = [];
+  fs.cpSync(kaynak, hedef, {
+    recursive: true, verbatimSymlinks: true,
+    filter: (s) => {
+      if (s !== kaynak && path.basename(s) === "node_modules") {
+        try { if (fs.lstatSync(s).isDirectory()) { baglar.push(s); return false; } } catch { /* okunamayan girdi kopyalanmaz */ return false; }
+      }
+      return true;
+    },
+  });
+  fs.mkdirSync(hedef, { recursive: true });
+  for (const s of baglar) {
+    const yer = path.join(hedef, path.relative(kaynak, s));
+    fs.mkdirSync(path.dirname(yer), { recursive: true });
+    fs.symlinkSync(s, yer, process.platform === "win32" ? "junction" : "dir");
+  }
+}

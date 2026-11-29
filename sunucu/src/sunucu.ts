@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { akisOzeti, akislariYukle, tumAdimlar } from "./akislar.js";
-import { HEDEF_YIGINLAR, ayarlariYukle, type Ayarlar } from "./ayarlar.js";
+import { HEDEF_YIGINLAR, anahtarDegiskenleri, ayarlariYukle, type Ayarlar } from "./ayarlar.js";
 import { Depo } from "./depo.js";
 import { kartAyarlariniUygula, kartOzeti, kartlariYukle } from "./kartlar.js";
 import { ClaudeMotoru, DenemeMotoru, OllamaMotoru, type Motor } from "./motor.js";
@@ -106,11 +106,13 @@ export async function kovanKur(kok: string, secenek: KurulumSecenekleri = {}): P
   const surum = String(JSON.parse(fs.readFileSync(path.join(kok, "package.json"), "utf8")).version ?? "?");
 
   const kasa = secenek.kasa === undefined ? sistemKasasi() : secenek.kasa;
+  // claude CLI'ı başlatan motorlar (Claude, Ollama) kurum anahtarının değişkenini ajanın ortamına taşımaz
+  const gizli = anahtarDegiskenleri(cfg.motorlar);
   const motorlar = secenek.motorlar ?? new Map<string, Motor>([
-    ...(cfg.claude ? [["claude", new ClaudeMotoru(cfg.claude_yolu, cfg.api_anahtarini_yoksay)] as [string, Motor]] : []),
+    ...(cfg.claude ? [["claude", new ClaudeMotoru(cfg.claude_yolu, cfg.api_anahtarini_yoksay, gizli)] as [string, Motor]] : []),
     ["deneme", new DenemeMotoru(cfg.deneme_gecikme_sn)],
     ...Object.entries(cfg.motorlar).map(([ad, m]): [string, Motor] =>
-      [ad, m.tur === "openai" ? new UyumluMotor(ad, m, kasa) : new OllamaMotoru(ad, m.adres, m.model, cfg.claude_yolu)]),
+      [ad, m.tur === "openai" ? new UyumluMotor(ad, m, kasa) : new OllamaMotoru(ad, m.adres, m.model, cfg.claude_yolu, gizli)]),
   ]);
   const secimler = new AjanSecimleri(kartlar, () => [...motorlar.keys()].filter((m) => m !== "deneme"),
     secenek.ajan_secimleri === undefined ? varsayilanSecimDosyasi() : secenek.ajan_secimleri);
@@ -321,6 +323,12 @@ export async function kovanKur(kok: string, secenek: KurulumSecenekleri = {}): P
   });
 
   app.post<{ Params: { fid: string } }>("/api/fikirler/:fid/durdur", async (req) => { ork.durdur(req.params.fid); return { ok: true }; });
+  // Teslimde dene: istek yalnızca girdiyi taşır; koşan komut onaylı kayıttan gelir (istekteki bir komut alanı yok sayılır)
+  app.post<{ Params: { fid: string } }>("/api/fikirler/:fid/dene", async (req) => ork.dene(req.params.fid, metin(govde(req.body).girdi)));
+  app.post<{ Params: { fid: string } }>("/api/fikirler/:fid/deneme-komutu", async (req) => {
+    ork.denemeKomutuDegistir(req.params.fid, metin(govde(req.body).komut));
+    return { ok: true };
+  });
   app.post<{ Params: { fid: string } }>("/api/fikirler/:fid/devam", async (req) => { ork.devamEttir(req.params.fid); return { ok: true }; });
 
   // Ajanların ürettiği kod/ altındaki dosyaları tarayıcıda açar (UX prototipi, frontend build'i).

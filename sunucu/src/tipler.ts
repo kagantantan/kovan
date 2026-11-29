@@ -75,10 +75,23 @@ export interface IsOnerisi {
   gerekce: string;
   taraflar: Record<string, IsTarafi>;   // be, fe
   kabul?: string[];                     // kabul ölçütleri: iş bunlar sağlanınca biter (yalın akışta zorunlu; testler bunlardan yazılır)
+  deneme_komutu?: string;               // yalın akışta, isteğe bağlı: teslimde işi denemek için komut. Öneriyi ajan yazar; yürürlüğe senin onayınla girer
 }
 export interface IsKaydi extends IsOnerisi {
   test_komutu: string;     // proje kökünde koşar; sen onayladın
 }
+/** Teslimdeki bir deneme: onaylı deneme komutu, yamalı projenin geçici kopyasında, senin girdinle koştu (.kovan/denemeler.json). */
+export interface DenemeKaydi {
+  zaman: string;
+  komut: string;
+  girdi: string;          // stdin'e gitti
+  kod: number;            // çıkış kodu (-1: çalıştırılamadı ya da süre aşımında durduruldu)
+  cikti: string;          // stdout ve stderr, sınırlı
+  sure_sn: number;
+  zaman_asimi: boolean;
+  kesildi: boolean;       // çıktı sınırı aşıldı
+}
+
 /** Aşamanın hangi işlerde koştuğu (boş alan: her zaman). */
 export interface Kosul {
   boyut?: IsBoyutu[];
@@ -398,6 +411,8 @@ export interface FikirDetayi {
   sonraki_surum_metni: string | null;   // kabul edilen gelişim önerileri varsa yeni sürümün tohum metni
   dosyalar: { belgeler: DosyaBilgisi[]; incelemeler: DosyaBilgisi[]; kod: DosyaBilgisi[]; kaynak: DosyaBilgisi[]; proje: DosyaBilgisi[]; cikti: DosyaBilgisi[] };
   onizlemeler: { ad: string; yol: string }[];
+  denemeler: DenemeKaydi[];             // yalın akış: teslimde yaptığın denemeler
+  dene_acik: boolean;                   // kabul kapısında deneme yapılabilir mi
   aktif_sure_sn: number;
   ajan_cagrisi: number;
   motor_cagrilari: Record<string, number>;

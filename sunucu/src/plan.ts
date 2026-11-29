@@ -182,8 +182,8 @@ export function isGovdesiniOnar(govde: string): string {
   const tirnakla2 = (s: string) => tirnakla(tirnakSonrasi(s) ?? s);
   let kabulGirintisi: number | null = null;
   return govde.split(/\r?\n/).map((s) => {
-    const g = /^(\s*)gerekce:[ \t]+(\S.*)$/.exec(s);
-    if (g) { kabulGirintisi = null; return duzDeger(g[2]) ? `${g[1]}gerekce: ${tirnakla2(g[2])}` : s; }
+    const g = /^(\s*)(gerekce|deneme):[ \t]+(\S.*)$/.exec(s);
+    if (g) { kabulGirintisi = null; return duzDeger(g[3]) ? `${g[1]}${g[2]}: ${tirnakla2(g[3])}` : s; }
     const k = /^(\s*)kabul:\s*$/.exec(s);
     if (k) { kabulGirintisi = k[1].length; return s; }
     if (kabulGirintisi === null) return s;
@@ -240,8 +240,11 @@ export function isCikar(belge: string, secenek: IsSecenegi = {}): { is?: IsOneri
   if (ham.kabul !== undefined && ham.kabul !== null && !Array.isArray(ham.kabul)) hatalar.push("kabul bir liste olmalı: her ölçüt ayrı bir madde.");
   else if (secenek.yalin && !kabul.length) hatalar.push("kabul boş: işin bittiğini gösteren ölçütleri liste olarak yaz; her biri test edilebilir tek bir cümle olsun.");
   if (kabul.length > EN_FAZLA_KABUL) hatalar.push(`kabul en fazla ${EN_FAZLA_KABUL} ölçüt olabilir (${kabul.length} var); ölçütleri birleştir ya da işi böl.`);
+  // Deneme komutu isteğe bağlı bir öneridir: kullanıcı iş kartında onaylamadan yürürlüğe girmez, onaylanmadan koşmaz
+  const deneme = metin(ham.deneme);
+  if (deneme && (/[\r\n]/.test(deneme) || deneme.length > 300)) hatalar.push("deneme tek satırlık bir komut olmalı (en fazla 300 karakter); proje komutla çalıştırılamıyorsa satırı yazma.");
   if (hatalar.length) return { hatalar };
-  const is: IsOnerisi = { tur: tur!, boyut: boyut!, gerekce, taraflar, ...(kabul.length ? { kabul } : {}) };
+  const is: IsOnerisi = { tur: tur!, boyut: boyut!, gerekce, taraflar, ...(kabul.length ? { kabul } : {}), ...(deneme && secenek.yalin ? { deneme_komutu: deneme } : {}) };
   const tutarlilik = isDenetle(is, secenek);
   return tutarlilik.length ? { hatalar: tutarlilik } : { is };
 }

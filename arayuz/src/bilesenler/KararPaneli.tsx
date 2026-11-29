@@ -1,5 +1,5 @@
 // Sistem kararları: teslim, tur sınırı, hata, bütçe, kesinti. Seçenekler açıklamalı, önerilen ilk sırada.
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { api, type Bekleme } from "../api";
 import { BEKLEME_BASLIGI } from "../bicim";
 import { Markdown } from "./Markdown";
@@ -17,7 +17,8 @@ function notYeri(secim: string): string {
   }
 }
 
-export function KararPaneli({ fikirId, bekleme, onBitti }: { fikirId: string; bekleme: Bekleme; onBitti: () => void }) {
+/** ek: teslim özetiyle seçenekler arasına giren bölüm (yalın akışta Dene). */
+export function KararPaneli({ fikirId, bekleme, onBitti, ek }: { fikirId: string; bekleme: Bekleme; onBitti: () => void; ek?: ReactNode }) {
   const baslangic = bekleme.secenekler.find((s) => s.onerilen) ?? bekleme.secenekler[0];
   const [secim, setSecim] = useState(baslangic?.anahtar ?? "");
   const [not, setNot] = useState("");
@@ -60,6 +61,8 @@ export function KararPaneli({ fikirId, bekleme, onBitti }: { fikirId: string; be
             : <pre className="kod kod--kucuk">{bekleme.detay}</pre>}
         </details>
       )}
+
+      {ek}
 
       <fieldset className="secenekler" disabled={gonderiliyor}>
         <legend className="gizli">Kararın</legend>
