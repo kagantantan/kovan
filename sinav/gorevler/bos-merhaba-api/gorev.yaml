@@ -1,0 +1,14 @@
+id: bos-merhaba-api
+baslik: Merhaba dünya servisi
+beceri: bos
+zorluk: kolay
+istek: |
+  Bağımlılıksız bir Node HTTP servisi yaz. Giriş noktası sunucu.mjs olsun; node sunucu.mjs ile başlasın.
+  PORT ortam değişkenindeki portu 127.0.0.1 üzerinde dinlesin (verilmezse 3000).
+  GET /merhaba: 200, içerik türü application/json, gövde {"mesaj":"Merhaba dünya"}.
+  GET /merhaba?ad=Ada: gövde {"mesaj":"Merhaba Ada"}.
+  Başka her yol: 404 ve gövde {"hata":"bulunamadı"}.
+test_komutu: node --test
+gizli_komut: node --test gizli/*.test.mjs
+yazma_alani: ["."]
+sure_dk: 45

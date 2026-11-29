@@ -1,0 +1,8 @@
+[
+  { "id": "M-101", "ad": "Müşteri A", "abonelik": { "plan": "temel", "kullanici": 3, "baslangic": "2025-11-01" } },
+  { "id": "M-102", "ad": "Müşteri B", "abonelik": { "plan": "temel", "kullanici": 5, "baslangic": "2025-12-15" }, "indirim": { "tur": "yuzde", "oran": 10 } },
+  { "id": "M-103", "ad": "Müşteri C", "abonelik": { "plan": "ekip", "kullanici": 5, "baslangic": "2026-01-01", "bitis": "2026-03-10" } },
+  { "id": "M-104", "ad": "Müşteri D", "abonelik": { "plan": "ekip", "kullanici": 8, "baslangic": "2026-02-10" }, "indirim": { "tur": "yuzde", "oran": 15, "sonDonem": "2026-06" } },
+  { "id": "M-105", "ad": "Müşteri E", "abonelik": { "plan": "kurumsal", "kullanici": 40, "baslangic": "2025-09-01" }, "indirim": { "tur": "sabit", "kurus": 50000, "sonDonem": "2026-01" } },
+  { "id": "M-106", "ad": "Müşteri F", "abonelik": { "plan": "temel", "kullanici": 2, "baslangic": "2026-03-16" } }
+]

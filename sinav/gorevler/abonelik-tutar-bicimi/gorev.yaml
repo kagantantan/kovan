@@ -1,0 +1,13 @@
+id: abonelik-tutar-bicimi
+baslik: Fatura metninde Türkçe tutar biçimi
+beceri: ozellik
+zorluk: zor
+taban: sinav/projeler/abonelik-node
+istek: |
+  Müşteriye giden fatura metninde tutarlar Türkçe biçimde yazılsın: binlik ayraç nokta, ondalık ayraç virgül,
+  sonunda " TL". Örnekler: 1.234,56 TL; eksi tutar -1.234,56 TL; bin liranın altı 99,00 TL; 1.199.250,00 TL.
+  Metindeki bütün tutarlar için geçerli: kalemler, ara toplam, indirim, KDV, toplam.
+  Başka çıktılar değişmesin; kurallar docs/kurallar.md içinde. K8'i yeni biçime göre güncelle.
+test_komutu: npm test
+gizli_komut: node --test gizli/*.test.mjs
+yazma_alani: [src, test, docs]

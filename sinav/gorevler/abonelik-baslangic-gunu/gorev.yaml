@@ -1,0 +1,13 @@
+id: abonelik-baslangic-gunu
+baslik: Ay içinde başlayan abonelikte bir gün eksik
+beceri: hata
+zorluk: zor
+taban: sinav/projeler/abonelik-node
+istek: |
+  Gelir ekibinden geldi: ay içinde başlayan aboneliklerde ilk faturada bir gün eksik ücret alıyoruz.
+  Örnek: 16 Mart 2026'da başlayan Temel plan aboneliği Mart ayında 16 gün aktif (16-31), biz 15 gün
+  faturalıyoruz. Kural docs/kurallar.md içinde (K2): başlangıç ve bitiş günleri aktif gündür.
+  Düzelt. Ay içinde biten ve tam ay süren aboneliklerin hesabı değişmesin.
+test_komutu: npm test
+gizli_komut: node --test gizli/*.test.mjs
+yazma_alani: [src, test]

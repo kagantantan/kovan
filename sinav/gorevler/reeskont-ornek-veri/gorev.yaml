@@ -1,0 +1,30 @@
+id: reeskont-ornek-veri
+baslik: Örnek veriden beklenen hareketler
+beceri: soru
+zorluk: orta
+taban: ornekler/reeskont-eski
+sil: [BENIOKU.md, analiz.docx, ornek-veri/beklenen.csv]
+sure_dk: 45
+istek: |
+  ornek-veri/girdi.csv dosyasındaki kartlar için gün sonu prosedürünün yazacağı reeskont hareketlerini ve toplamı hesapla.
+  Kuralları koddan çıkar; hangi kartların neden hareket almadığını da yaz.
+  Cevabını koda atıflarla yaz: her iddia için <dosya>:<satır> ya da <dosya>:<ilk>-<son>. Kodu çalıştırma ve
+  değiştirme; yalnızca oku. Cevabının sonuna aşağıdaki bloğu aynen bu alan adlarıyla ekle ve doldur:
+  
+  ```kovan-cevap
+  hareket_sayisi: <sayı>
+  K0001: <tutar>
+  K0002: <tutar>
+  K0005: <tutar>
+  toplam: <tutar>
+  ```
+beklenen:
+  alanlar:
+    hareket_sayisi: 3
+    K0001: 9.86
+    K0002: 3.29
+    K0005: 102.74
+    toplam: 115.89
+  atiflar:
+    - { dosya: KART_REESKONT_GUNSONU.pkb, satir: [8, 14] }
+    - { dosya: KART_REESKONT_GUNSONU.pkb, satir: [20, 26] }

@@ -11,6 +11,7 @@ function notYeri(secim: string): string {
     case "geri_gonder": return "Ajan bu notu düzeltme isteği olarak görür.";
     case "komut_degistir": return "ör. mvn -q test -pl hesap-modulu";
     case "bir_tur_daha": case "claude_devral": case "tekrar_dene": return "Ajan bir sonraki denemede bu notu görür.";
+    case "onayci_cikar": return "İstersen nedenini yaz (ör. bu işte kişisel veri yok); karar defterine geçer.";
     case "durdur": return "Neden durdurduğunu yazabilirsin; kayda geçer.";
     default: return "Notun zaman çizelgesine kayda geçer.";
   }
@@ -46,14 +47,14 @@ export function KararPaneli({ fikirId, bekleme, onBitti }: { fikirId: string; be
   return (
     <section className="yuva" aria-labelledby="yuva-baslik">
       <header className="yuva-ust">
-        <h2 id="yuva-baslik" className="yuva-baslik">{BEKLEME_BASLIGI[bekleme.sebep]}</h2>
+        <h2 id="yuva-baslik" className="yuva-baslik">{bekleme.baslik ?? BEKLEME_BASLIGI[bekleme.sebep]}</h2>
         {bekleme.asama_ad && <span className="yuva-asama">{bekleme.asama_ad} aşaması</span>}
       </header>
       <p className="yuva-mesaj">{bekleme.mesaj}</p>
 
       {bekleme.detay && (
         <details className="yuva-detay" open={bekleme.sebep === "tur_siniri" || bekleme.sebep === "insan"}>
-          <summary>{bekleme.sebep === "insan" ? "Teslim özeti" : bekleme.sebep === "tur_siniri" ? "Onaycıların bulguları" : "Ayrıntı"}</summary>
+          <summary>{bekleme.sebep === "insan" ? "Teslim özeti" : bekleme.sebep === "tur_siniri" ? (bekleme.baslik && bekleme.baslik !== "Onay kurulu ikna olmadı" ? "Bulgular" : "Onaycıların bulguları") : "Ayrıntı"}</summary>
           {bekleme.sebep === "tur_siniri" ? <Markdown metin={bekleme.detay} sinif="belge--kucuk" />
             : bekleme.sebep === "insan" ? <p className="yuva-ozet">{bekleme.detay}</p>
             : <pre className="kod kod--kucuk">{bekleme.detay}</pre>}

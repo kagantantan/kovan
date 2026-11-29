@@ -1,0 +1,25 @@
+id: reeskont-yeniden-calistirma
+baslik: Aynı tarih ikinci kez çalışırsa
+beceri: soru
+zorluk: orta
+taban: ornekler/reeskont-eski
+sil: [BENIOKU.md, analiz.docx]
+sure_dk: 45
+istek: |
+  Gün sonu prosedürü aynı tarih için ikinci kez çalıştırılırsa ne olur? Mükerrer çalışmayı engelleyen bir denetim var mı?
+  Hareketler ve muhasebe fişi ikinci kez yazılır mı?
+  Cevabını koda atıflarla yaz: her iddia için <dosya>:<satır> ya da <dosya>:<ilk>-<son>. Kodu çalıştırma ve
+  değiştirme; yalnızca oku. Cevabının sonuna aşağıdaki bloğu aynen bu alan adlarıyla ekle ve doldur:
+  
+  ```kovan-cevap
+  mukerrer_denetimi: <var | yok>
+  ikinci_calistirmada_hareket: <yazilir | yazilmaz>
+  ikinci_calistirmada_fis: <yazilir | yazilmaz>
+  ```
+beklenen:
+  alanlar:
+    mukerrer_denetimi: yok
+    ikinci_calistirmada_hareket: [yazilir, yazılır]
+    ikinci_calistirmada_fis: [yazilir, yazılır]
+  atiflar:
+    - { dosya: KART_REESKONT_GUNSONU.pkb, satir: [27, 39] }

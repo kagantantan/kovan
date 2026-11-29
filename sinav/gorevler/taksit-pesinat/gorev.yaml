@@ -1,0 +1,14 @@
+id: taksit-pesinat
+baslik: Taksit planına peşinat
+beceri: ozellik
+zorluk: orta
+taban: ornekler/proje-ornek
+istek: |
+  Taksit planına isteğe bağlı peşinat ekle: taksitPlani(toplamKurus, adet, pesinatKurus).
+  Peşinat toplamdan düşülür, kalan tutar taksitlere bölünür; dönen dizi yalnızca taksitleri içerir
+  (peşinat dizide yer almaz). Peşinat verilmezse ya da 0 ise davranış bugünküyle aynı kalır.
+  Peşinat negatifse, tam sayı değilse ya da toplam tutara eşit veya ondan büyükse RangeError fırlat.
+  Kalan kuruş kuralı (son taksite eklenir) peşinattan sonra kalan tutar için de geçerli.
+test_komutu: npm test
+gizli_komut: node --test gizli/*.test.mjs
+yazma_alani: [src, test]

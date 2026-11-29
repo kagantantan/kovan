@@ -4,7 +4,7 @@ Bir fikir yazıyorsun. Kod yazılmadan önce ekip derin planlama yapıyor: Ürü
 
 Ajanlar takıldıklarında **önce kendi aralarında oy veriyor**; oybirliği çıkarsa sana sorulmuyor. Anlaşamadıklarında ya da karar para, hukuki risk gibi senin vermen gereken türdense sana seçenekli soru geliyor, kimin neyi seçtiğiyle birlikte. Teslimden sonra Ürün Sahibi gelişim önerileri getiriyor; her birini sana "olmalı mı?" diye soruyor, kabul ettiklerinle yeni sürüm başlıyor. Hepsini tarayıcıdan izleyip yönetiyorsun.
 
-Sıfırdan bir ürün yerine **var olan bir sistemi de yeniden yazdırabilirsin (replatform)**: eski kodu ve analiz dokümanını verirsin; ekip önce sistemin bugün gerçekte ne yaptığını koda atıflarla çıkarır, doküman ile kod arasındaki farkları karara bağlar (anlaşamazsa sana sorar), sonra temiz bir mimariyle ve eski sistemin çıktısıyla karşılaştırarak yeniden yazar. Çıktı, kendi sistemine entegre edeceğin kod ve bir entegrasyon kılavuzudur.
+Ekip akışının yanında yalın bir yol da var: **Proje ile çalış**. Projeni (ya da boş bir projeyi) ve isteğini verirsin; iş tek sayfalık iş kartına çevrilir, kartı sen onaylarsın, önce kabul testi sonra kod yazılır. Onay kurulu yoktur, hakem testlerdir; üç ajan çağrısı ve iki kapıyla biter. Çıktı yama dosyası ve kanıt paketidir.
 
 Her şeyin tepesinde **Büyük Birader** izler: her aşamanın sonunda işin tamamına bakar, kapsamdan sapmayı ve kararlarla çelişkiyi yakalarsa aşamayı veto eder. Sonra **senin kapın** gelir: o aşamada alınan kararlar madde madde önüne düşer; onaylar ya da değiştirirsin, mimari seçenekler arasından sen seçersin, emin olamadığın yerde ajana soru sorarsın.
 
@@ -24,7 +24,7 @@ Her şeyin tepesinde **Büyük Birader** izler: her aşamanın sonunda işin tam
 4. [Büyük Birader ve onay kapıları](#büyük-birader-ve-onay-kapıları)
 5. [Derin planlama ve iş kalemleri](#derin-planlama-ve-iş-kalemleri)
 6. [Gelişim önerileri ve yeni sürüm](#gelişim-önerileri-ve-yeni-sürüm)
-7. [Replatform: mevcut sistemi yeniden yazmak](#replatform-mevcut-sistemi-yeniden-yazmak)
+7. [Proje ile çalış: iş kartı, test, kod](#proje-ile-çalış-iş-kartı-test-kod)
 8. [Mevcut proje üzerinde iş: hata, özellik, entegrasyon](#mevcut-proje-üzerinde-iş-hata-özellik-entegrasyon)
 9. [Hızlı başlangıç](#hızlı-başlangıç)
 10. [Hibrit için yerel Qwen kurulumu](#hibrit-için-yerel-qwen-kurulumu)
@@ -32,9 +32,10 @@ Her şeyin tepesinde **Büyük Birader** izler: her aşamanın sonunda işin tam
 12. [Ekip ve onay kurulları](#ekip-ve-onay-kurulları)
 13. [Üretilen uygulamanın yığını](#üretilen-uygulamanın-yığını)
 14. [Büyütmek](#büyütmek)
-15. [Kovan'ı geliştirmek](#kovanı-geliştirmek)
-16. [Sorun giderme](#sorun-giderme)
-17. [Yol haritası](#yol-haritası)
+15. [Junior sınavı](#junior-sınavı)
+16. [Kovan'ı geliştirmek](#kovanı-geliştirmek)
+17. [Sorun giderme](#sorun-giderme)
+18. [Yol haritası](#yol-haritası)
 
 ---
 
@@ -59,7 +60,7 @@ Bir yazılım ekibinin rollerini, **sınırları sistemce uygulanan** dar rollü
 
 ### Hedefler
 - Kişisel proje fikirlerini uçtan uca, çalışan ve testli koda dönüştürmek.
-- Var olan bir sistemi anlayıp temiz, testli ve korunan kurallarda eskisiyle eşdeğer biçimde yeniden yazmak (replatform).
+- Kıdemlinin junior'a vereceği işleri (hata, özellik, sıfırdan küçük iş) az insan zamanıyla ve testle kanıtlanmış biçimde bitirmek; bunu bir sınavla ölçmek.
 - Teslimden sonraki hayatı da taşımak: var olan bir projede hata, yeni özellik ve entegrasyon işlerini, işin boyutuna uygun bir yoldan, projeye dokunmadan yapmak.
 - Her adımı görünür kılmak: kim, ne zaman, kaçıncı turda, hangi motorda, kaç token, ne kadar sürede.
 - Maliyeti dengelemek: ağır kodlama yerelde (Qwen), muhakeme ve onay Claude'da.
@@ -98,7 +99,9 @@ Kovan tek bir Node.js sürecidir (TypeScript, `tsx` ile derlemeden çalışır).
 |---|---|
 | `sunucu/src/orkestrator.ts` | Durum makinesi. Aşamaları sırayla yürütür; Üret → Doğrula döngüsü, paralel onay kurulu, ortak karar (oylama), ajan soruları ve karar defteri, iş kalemlerinin açılması, gelişim önerileri ve yeni sürüm, yazma alanı ve kilit denetimi, süre/bütçe/tur sınırları, yeniden başlatmada kurtarma |
 | `sunucu/src/uyumlu.ts`, `sunucu/src/ajan/` | OpenAI uyumlu motor (kurum içi LLM) ve Kovan'ın kendi ajan döngüsü: araçlar (Read, Write, Edit, MultiEdit, Glob, Grep, Bash), yol hapsi, komut izinleri, Qwen'in metin biçimindeki araç çağrıları; her çağrı ayrı süreçte |
-| `sunucu/src/kaynak.ts` | Replatform: mevcut sistemin kaynaklarını içe alır (kopya, atlananlar, Word → HTML, Windows-1254/UTF-16 → UTF-8, zip, sınırlar), kaynak envanteri, kod atıfları denetimi |
+| `sunucu/src/kaynak.ts` | Ekleri içe alır (kopya, atlananlar, Word → HTML, Windows-1254/UTF-16 → UTF-8, zip, sınırlar), kaynak envanteri, kod atıfları denetimi |
+| `sunucu/src/geri-bildirim.ts` | Yalın akışın döngüsü: kırmızı testten kısa özet (görülen), aynı hatayı tanıyan imza, beklenen/görülen bulgusu, denenenler |
+| `sunucu/src/sinav.ts`, `sinav-kos.ts` | [Junior sınavı](#junior-sınavı): görevler, hakem, koşucu, rapor |
 | `sunucu/src/plan.ts` | `kovan-plan` ve `kovan-gelisim` bloklarını okur ve denetler; kalem şablonunu her kalem için somut aşamalara açar |
 | `sunucu/src/motor.ts` | Motorlar. `ClaudeMotoru` (abonelik), `OllamaMotoru` (aynı harness + yerel model), `DenemeMotoru` (token harcamaz). `claude --help`'ten bayrak tespiti, JSON çözümleme, kalıcı/geçici hata ayrımı, soru bloğu ayrıştırma |
 | `sunucu/src/sunucu.ts` | Fastify: derlenmiş arayüz, JSON API, ajan çıktılarının yalıtılmış önizlemesi, host ve köken denetimi |
@@ -134,10 +137,16 @@ flowchart TD
     SK -->|"karar + bulgular"| U
     B --> TS{"Tur sınırı?"}
     TS -->|hayır| U
-    TS -->|evet| H[["Sen karar verirsin<br/>bir tur daha · Claude'a devret · devam · durdur"]]
+    TS -->|evet| H[["Sen karar verirsin<br/>bir tur daha · Claude'a devret · onaycıyı çıkar · devam · durdur"]]
 ```
 
 - Kırmızı koda onay kurulu çağrılmaz; önce testler yeşile döner.
+- **Tur sınırı ekranı engelin türünü söyler:** "Testler geçmedi" (test komutu hata verdi, kurul hiç çağrılmadı), "Sistem denetimi geçmedi" (zorunlu blok eksik ya da ajan alanının dışına yazdı), "Onay kurulu ikna olmadı" (yalnızca kurul gerçekten düzeltme istediyse), birden fazlaysa "Aşama tamamlanamadı". Altında tek cümlelik neden yazar.
+- **Sahte yeşil yakalanır:** test komutu 0 ile bitse de çıktısında başarısız test varsa (betik `|| exit 0` ya da `|| true` ile hatayı yutuyorsa) sonuç kırmızı sayılır.
+- **Unutulan karar özeti tur yakmaz:** ajan işi bitirip yalnızca sondaki `kovan-ozet` bloğunu unuttuysa (ya da bozuk yazdıysa) Kovan aynı ajandan, araç vermeden, yalnızca bu bloğu ister ve belgeye ekler. Zaman çizelgesinde "Karar özeti (ek çağrı)" görünür.
+- **Onaycının sorusu kaybolmaz:** onaycı DÜZELT ile birlikte soru da sorduysa önce soru cevaplanır (ekip oylar ya da sana gelir); cevap karar defterine, bulgular üreticiye gider.
+- **Yalnızca önemli bulgu durdurur.** Onaycı her bulgunun başına önemini yazar: **ÖNEMLİ** (kabul kriterini, alınmış bir kararı, eşdeğerliği ya da güvenliği bozuyor; iş çalışmaz ya da test edilemez) ya da **KÜÇÜK** (ifade, açıklama eksiği, biçim, "şu da olsa iyi olur"). Önem yazılmamış bulgu önemli sayılır. Bulguların hepsi küçükse aşama durmaz: zaman çizelgesinde "Küçük notlarla onay" ve "İyileştirme notları" görünür; notlar aşama başka bir nedenle yeni tura girerse yazara "İyileştirme önerileri", bu belgeyi girdi alan sonraki ajanlara "Girdilere dair notlar" olarak gider. Kayıt `.kovan/fikir.json`'da (`notlar`) ve inceleme dosyasında durur.
+- **Kapsam dışı onaycıyı sen çıkarabilirsin.** Tur sınırında, kapsamı yoksa atlanabilen bir onaycı (akışta `atlanabilir: true`; hazır akışlarda yalnızca Mevzuat) düzeltme istediyse **Bu fikirde devreden çıkar** seçeneği çıkar. Seçersen onaycı bu fikrin sonraki aşamalarında çağrılmaz, bu aşamadaki düzeltme istekleri düşer, karar defterine "Onay kurulundan çıkarılan" yazılır. Tek engel o idiyse aşama yeniden yazılmadan yeniden doğrulanır; başka engel de varsa kalan bulgularla yeni tur açılır. Güvenlik, test ve eşdeğerlik onaycıları çıkarılamaz. Kapsamın olmadığını baştan biliyorsan fikri açarken de çıkarabilirsin: Yeni fikir formunun **Onay kurulu** bölümünde "Mevzuat ve Uyum bu fikirde çağrılmasın"ı işaretle (API'de `kapsam_disi: ["mevzuat"]`). Onaycı hiçbir aşamada çağrılmaz, karar defterine yazılır ve yeni sürüme taşınır.
 - Onay kurulu geçirdikten sonra **Büyük Birader** bakar, sonra (o aşamada kapı açıksa) **karar sana gelir**; kilitler ve mimari karar kayıtları ancak senin onayından sonra yazılır. Ayrıntı: [Büyük Birader ve onay kapıları](#büyük-birader-ve-onay-kapıları).
 - Bulgular, üreten ajana bir sonraki turda "Düzeltme istekleri" olarak gider; önceki çıktısı da yanında gider, belgeyi baştan yazmaz.
 - **Belge bütünlüğü.** Revizyonda yeni belge öncekinin tamamı olmalı. Önceki sürümdeki bir kimlik (E5, H2, K3, FARK-1...) yeni sürümde yoksa ya da belge yarıdan fazla kısaldıysa, sistem belgeyi onay kuruluna göndermeden geri çevirir ve önceki sürümü yeniden yürürlüğe koyar. Bir kural bilerek kaldırılıyorsa kimliği "Kaldırılanlar" bölümünde yazılır.
@@ -209,13 +218,13 @@ Tam yığın akış yukarıdaki gibi. Standart akışta UX ve FE kalemleri yok. 
 
 | Akış | Ne için | Aşamalar | Deneme motorunda çağrı (3 kalem) |
 |---|---|---|---|
+| **Proje ile çalış** | var olan projede hata ve özellik; boş projede sıfırdan küçük iş | iş kartı → baz çizgisi → kabul testi → kod → kabul → yama ve kanıt paketi | 3 |
 | **Mini** | küçük BE işleri | Brif → Otomatik testler → BE → Kabul | 5 |
 | **Standart (BE)** | arayüzsüz işler | planlama (6 aşama) → kalemler → birleştirme → teslim → kabul → gelişim | ~64 |
 | **Tam yığın (FE+BE)** | arayüzlü işler | yukarıdaki + UX tasarım, FE kalemleri | ~64 |
-| **Replatform** | var olan bir sistemi yeniden yazmak | mevcut sistemi anlama → kapsam → hedef analiz → teknik plan → teslim planı → testler → kalemler → birleştirme → entegrasyon kılavuzu → teslim → kabul → gelişim | ~77 |
 | **Mevcut proje üzerinde iş** | var olan projede hata, özellik, entegrasyon | keşif → öneri kartı → baz çizgisi → (küçük: kıran test → düzeltme) ya da (orta, büyük: fark analizi → teslim planı → kalemler → birleştirme) → değişiklik notu → kabul → yama | 11 (küçük iş) |
 
-Yeni fikir ekranında akışı değil, **nereden başladığını** seçersin: *Sıfırdan* (Mini, Standart, Tam yığın arasından seçersin), *Mevcut proje üzerinde iş* ya da *Mevcut sistemi yeniden yaz*. Son ikisinde akış seçimi yoktur.
+Yeni fikir ekranında akışı değil, **nereden başladığını** seçersin: *Proje ile çalış* (yalın akış; klasör ya da boş proje), *Sıfırdan (ekip akışı)* (Mini, Standart, Tam yığın arasından seçersin) ya da *Mevcut proje (onay kurullu)*. İlkinde ve sonuncusunda akış seçimi yoktur. Otomatik replatform akışı kaldırıldı: bir sistemi yeniden yazmak artık ayrı bir akış değil, "Proje ile çalış" içinde istenen işlerdir.
 
 Derin planlama bilerek pahalı: kod yazılmadan önce kapsam, analiz, plan ve testler onaylanmış olur. Küçük işi tam yığına sokma; her soru ve düzeltme turu birkaç çağrı ekler.
 
@@ -233,14 +242,15 @@ Derin planlama bilerek pahalı: kod yazılmadan önce kapsam, analiz, plan ve te
 | Onay kurulu | paralel inceleyenler, JSON şemalı karar | Hepsi ONAY vermeden aşama geçmez |
 | **Soru sınırı** | orkestratör (`en_fazla_soru_turu`) | Ajan seni darlamaz; hak dolunca varsayımla devam etmesi söylenir |
 | **Ortak karar** | orkestratör (`ortak_karar`) | Sorular önce kurulda oylanır; oybirliği yoksa, oy okunamazsa ya da biri "sahibine bırak" derse sana gelir |
-| **Salt okunur kaynak** | kilit + salt okunur aşama | Eski sistemin kopyasına kimse yazamaz; Mevcut Sistem Analisti hiçbir dosyaya yazamaz, yazarsa geri alınır |
-| **Kod atıfları** | atıf denetimi | Mevcut sistem analizindeki her `kaynak/<dosya>:<satır>` gerçek bir dosya ve satıra gitmeli; uydurma atıf onay kuruluna gitmeden geri döner |
+| **Salt okunur kaynak** | kilit + salt okunur aşama | Eklerin kopyasına kimse yazamaz; iş kartını yazan ajan hiçbir dosyaya yazamaz, yazarsa geri alınır |
+| **Kod atıfları** | atıf denetimi | Keşif ve iş kartı belgesindeki her `proje/<dosya>:<satır>` ve `kaynak/<dosya>:<satır>` gerçek bir dosya ve satıra gitmeli; uydurma atıf geri döner |
 | **Büyük Birader** | onay kurulundan sonra, salt okunur | İşin tamamına bakar; veto kanıt ister, senin kararını veto edemez, aşama başına veto sınırı var, hiçbir şeye yazamaz |
 | **Onay kapısı** | orkestratör (`katilim`) | Kapı açık aşamada kararları onaylamadan aşama tamamlanmaz; kilit ve mimari karar kayıtları onaydan sonra yazılır |
 | **Konuşma** | salt okunur çağrı | Soru sorulan ajan dosya yazamaz, komut çalıştıramaz; cevabı sen karara bağlamadan hiçbir şey değişmez |
 | **Öneri kartı** | keşif + senin onayın | Mevcut projede ajanların yazma alanı keşiften gelir ve **sen onaylamadan** yürürlüğe girmez; yollar `proje/` altında olmalı, projenin tamamı verilemez, projede karşılığı olmayan yol geri döner |
 | **Baz çizgisi** | ajansız kontrol aşaması | Projenin testleri işe başlamadan koşar; kırmızıysa iş başlamaz (hangi hatanın bu işten geldiği ayırt edilemezdi) |
 | **Önce kırmızı** | `beklenen: kirmizi` | Yeni test, kod yazılmadan önce başarısız olmalı; geçiyorsa isteneni yakalamıyordur ve onay kuruluna gitmeden yazara döner |
+| **Test betiği** | kilit + tek izin | Yalın akışta onayladığın test komutu kilitli `kod/kovan-test.sh` betiğine yazılır; ajan kartındaki izinlere ek olarak yalnızca `bash kovan-test.sh` koşabilir. Betiği değiştirirse geri alınır ve ihlal kaydedilir; hükmü yine Kovan'ın kendi koşusu verir |
 | **Projeye dokunmama** | kopya + yama | Verdiğin klasöre ve sürüm kontrolüne yazılmaz; sır taşıyabilecek dosyalar (`.env`, anahtar, sertifika) kopyalanmaz |
 | **Hepsi yerel** | motor seçimi | Oylar ve onaylar dahil hiçbir çağrı buluta gitmez; yerel motor yoksa iş durur, Claude'a düşülmez |
 | **Kurum LLM'inde araçlar** | Kovan'ın ajan döngüsü | Yollar çalışma dizinine hapsedilir (`..`, mutlak yol, sembolik bağ); Bash yalnızca kartın izinli kalıplarına uyan komutları çalıştırır, `$( )` reddedilir; API anahtarı istemde, günlükte ve Bash'in ortamında yok |
@@ -259,8 +269,9 @@ kovan/
 ├─ Ollama-Kur.command  Qwen hibrit için tek tık kurulum (macOS)
 ├─ kovan.yaml          ayarlar: mod, yerel motor, paralel iş, ajan soruları, ortak karar
 ├─ ajanlar/            13 ajan kartı (12 ekip üyesi ve Büyük Birader)
-├─ akislar/            mini, standart, tam-yigin, proje, replatform
-├─ ornekler/           reeskont-eski: replatform için kurgusal eski sistem; proje-ornek: mevcut proje işi için küçük, hatalı bir proje
+├─ akislar/            is (Proje ile çalış), mini, standart, tam-yigin, proje
+├─ ornekler/           proje-ornek: küçük, bilerek hatalı bir proje; reeskont-eski: kurgusal bir PL/SQL eski sistem (sınavın soru görevleri)
+├─ sinav/              junior sınavı: görevler, Java taban projesi, belge
 ├─ sunucu/src/         Node.js + TypeScript sunucu ve orkestratör
 ├─ sunucu/test/        Vitest testleri
 ├─ arayuz/             Vite + React + TypeScript arayüz (derlenmiş hali arayuz/dist)
@@ -268,7 +279,7 @@ kovan/
    └─ F-001/
       ├─ belgeler/     brif, analiz, planlar, kalem notları, kararlar.md, onaylar.md, birader-defteri.md, gelisim-defteri.md  (_surumler/ eski sürümler)
       ├─ incelemeler/  her ONAY / DÜZELT / SORU kararı
-      ├─ kod/          ÜRÜN: backend/  frontend/  testler/  adr/ (kilitli)  kaynak/ (replatform, kilitli)  tasarim/  test-be.sh  test-fe.sh
+      ├─ kod/          ÜRÜN: backend/  frontend/  testler/  adr/ (kilitli)  tasarim/  test-be.sh  test-fe.sh
       │                mevcut proje işinde: proje/ (çalışma kopyası)  kaynak/ (ekler, kilitli)
       ├─ cikti/        mevcut proje işinde: degisiklik.patch, OKU.md, degisiklik-notu.md, dosyalar/ (yamaya girmeyenler)
       ├─ gunluk/       her çağrının tam istemi, komutu ve ham çıktısı
@@ -341,7 +352,7 @@ Ayarlar (`kovan.yaml`): `ortak_karar.kurul` (kimler oylar), `ortak_karar.kural` 
 
 **Karar defteri:** Kararlar `belgeler/kararlar.md` ve `.kovan/kararlar.json`'a yazılır: kimin karar verdiği (ekip ya da sen) ve oylar dahil. Sonraki bütün ajanların isteminde "Alınan kararlar" bölümü olarak yer alır; ortak kurallar bunları bağlayıcı sayar. Arayüzde "Kararlar" sekmesinde ve teslim özetinde ayrı ayrı görünür.
 
-**Mevzuat yalnızca gerektiğinde.** Mevzuat ajanı ilk incelemesinde fikirde kişisel veri, ödeme, sektörel düzenleme gibi bir konu yoksa `"kapsam_disi": true` der; sonraki aşamalarda (`atlanabilir: true` olan yerlerde) çağrılmaz, zaman çizelgesinde "Kapsam dışı" notu düşer. Konu varsa normal inceler ve gerektiğinde sorar.
+**Mevzuat yalnızca gerektiğinde.** Mevzuat ajanı ilk incelemesinde fikirde kişisel veri, ödeme, sektörel düzenleme gibi bir konu yoksa `"kapsam_disi": true` der; sonraki aşamalarda (`atlanabilir: true` olan yerlerde) çağrılmaz, zaman çizelgesinde "Kapsam dışı" notu düşer. Konu varsa normal inceler ve gerektiğinde sorar. Kapsam dışı demeden düzeltme istemeye devam ederse tur sınırında onu bu fikirde sen devreden çıkarabilirsin ([Bir aşamanın yaşam döngüsü](#bir-aşamanın-yaşam-döngüsü)). Küçük modeller kapsam dışı demeyi çoğu zaman beceremez: F-010'da (`qwen3:8b`) Mevzuat dokuz incelemenin dokuzunda kişisel veri olmayan bir hesaplama aracı için rıza metni istedi. Konunun olmadığını biliyorsan Mevzuat'ı fikri açarken çıkar.
 
 **Sistem kararları** aynı kart düzeniyle gelir:
 
@@ -358,7 +369,7 @@ Ayarlar (`kovan.yaml`): `ortak_karar.kurul` (kimler oylar), `ortak_karar.kural` 
 
 ![Teslim kararı: notla geri gönderme](docs/karar-karti.png)
 
-**Analiz aşamalarında sen döngüdesin.** Analizdeki yanlış bir varsayım bütün işi boşa çıkarır; ekibin oybirliğiyle yanlış tarafı seçmesini en sondaki kabulde görmek geç olur. Bu yüzden Replatform'da *Mevcut sistemi anlama*, *Kapsam* ve *Hedef analiz*, Standart ve Tam yığın'da *Kapsam* ve *Analiz* aşamalarında iki ayar açık:
+**Analiz aşamalarında sen döngüdesin.** Analizdeki yanlış bir varsayım bütün işi boşa çıkarır; ekibin oybirliğiyle yanlış tarafı seçmesini en sondaki kabulde görmek geç olur. Bu yüzden Standart ve Tam yığın'da *Kapsam* ve *Analiz* aşamalarında iki ayar açık:
 
 | Ayar (akış dosyasında, aşama başına) | Ne olur |
 |---|---|
@@ -486,7 +497,7 @@ Teslimde bir kaleme geri gönderirsen yalnızca o kalem yeniden çalışır, son
 
 ### Mimari karar kayıtları (ADR)
 
-Standart, tam yığın ve replatform akışlarında Mimar, teknik planda önemli her kararı bir ADR olarak yazar: bağlam, **en az iki seçenek** (her birinin artısı ve eksisi), karar, rakamlı gerekçe, sonuçlar ve ilgili kurallar (E3, P2).
+Standart ve tam yığın akışlarında Mimar, teknik planda önemli her kararı bir ADR olarak yazar: bağlam, **en az iki seçenek** (her birinin artısı ve eksisi), karar, rakamlı gerekçe, sonuçlar ve ilgili kurallar (E3, P2).
 
 ```
 Teknik plan ── ```kovan-adr bloğu
@@ -503,7 +514,6 @@ Teknik plan ── ```kovan-adr bloğu
 
 | Akış | Kural |
 |---|---|
-| Replatform | En az 2 ADR; biri `calisma_bicimi` alanında olmak zorunda: eski sistemin her giriş noktası **batch job mı, REST endpoint mi, ikisi mi** |
 | Standart, Tam yığın | En az 1 ADR |
 | Mini | Teknik plan yok, ADR yok |
 
@@ -526,61 +536,115 @@ Kararların **gelişim defterine** (`belgeler/gelisim-defteri.md`) yazılır. Ka
 
 ---
 
-## Replatform: mevcut sistemi yeniden yazmak
+## Proje ile çalış: iş kartı, test, kod
 
-Var olan bir sistemi (PL/SQL, COBOL, Java, C...) analiz dokümanıyla birlikte verirsin; Kovan onu temiz bir mimariyle ve testli olarak yeniden yazar. Çıktı, kendi sistemine entegre edeceğin koddur: hesaplama saf domain katmanında, dış dünya (veritabanı, muhasebe, parametreler, zamanlayıcı) port olarak durur, adaptörleri sen yazarsın. Yanında entegrasyon kılavuzu ve paralel koşum planı gelir.
+Kovan'ın yalın akışı. Projeni (ya da boş bir projeyi) ve isteğini verirsin; iş üç ajan çağrısı ve iki kapıyla biter. Onay kurulu, oylama ve Büyük Birader yoktur: **hakem testlerdir**.
 
-![Doküman ile kod farkı: ekip bölündü, karar sende](docs/replatform-soru.png)
+```
+istek + proje (ya da boş proje)
+   │
+   ▼
+İŞ KARTI      ajan projeyi okur (salt okunur) ve işi karta çevirir:
+   │          tür · kabul ölçütleri · yazma alanı · test alanı
+   ▼
+KAPI 1        kartı sen onaylarsın, test komutunu sen verirsin
+   │          (ölçüt ya da alan yanlışsa notunla yeniden yazılır)
+   ▼
+BAZ ÇİZGİSİ   projenin testleri işe başlamadan yeşil mi (kod koşar; boş projede atlanır)
+   │
+   ▼
+KABUL TESTİ   ölçütler teste çevrilir, kilitlenir (SHA-256); önce KIRMIZI görülür
+   │
+   ▼
+KOD           kilitli testler ve projenin testleri yeşil olana kadar
+   │    ▲     kırmızıysa: BEKLENEN / GÖRÜLEN / KAPSAM ve denenenlerle yeniden
+   │    └──   çıkış: 3 tur ya da aynı hata iki tur üst üste → sana gelir
+   │          (yazılımcı "test hatalı" dediyse: Kabul testine geri gönder)
+   ▼
+KANIT PAKETİ  kodla derlenir: iş kartı, değişen dosyalar, denetim sonuçları, ajanın notu
+   │
+   ▼
+KAPI 2        yamayı ve kanıtı incelersin: kabul ya da notunla geri gönder
+```
 
-### Kaynakları vermek
-Yeni fikirde **Replatform** akışını seç; **Mevcut sistem** alanında **Klasör seç** ya da **Dosya seç** ile Finder'dan seç (birden çok seçilebilir; Linux'ta `zenity` gerekir) ya da yolları satır satır yaz. Klasör, `.zip` ve tek tek dosyalar kabul edilir. Kovan:
-- kopyasını fikrin `kod/kaynak/` klasörüne alır, aslına dokunmaz; kopyayı **kilitler** (SHA-256). Ajanlar yalnızca okur; değiştiren olursa sistem geri alır ve sınır ihlali yazar;
-- `.git`, `node_modules`, `target`, `build` gibi klasörleri ve ikili dosyaları (`.jar`, `.class`, `.dmp`...) almaz;
-- Word belgelerini (`.docx`) tablolarıyla HTML'e çevirir; her paragraf ve tablo satırı ayrı satırdadır, belgeye de satır atfı verilebilir. Eski `.doc` ve `.xls` okunamaz, envantere not düşer;
-- Windows-1254 (Türkçe) ve UTF-16 dosyaları UTF-8'e çevirir; satırlar değişmez, atıflar geçerli kalır;
-- dökümünü **Kaynak envanteri** belgesine yazar. Sınır: 5.000 dosya, toplam 200 MB, dosya başına 20 MB.
+İstek yalnızca bir soruysa yol kısalır: iş kartı, test ve kod yoktur; atıflı cevap doğrudan kabulüne gelir ([Soru](#soru-kod-istemeyen-istek)).
 
-![Yeni fikir: mevcut sistem, hedef yığın ve gizlilik notu](docs/replatform-yeni.png)
+### Onay kurullu akışlardan farkı
 
-### Akış
-| Aşama | Kim | Ne üretir | Kim onaylar |
-|---|---|---|---|
-| Mevcut sistemi anlama | MSA, salt okunur | giriş noktaları, akış, veri modeli, iş kuralları (E1...), doküman ile kod farkları (FARK), şüpheli davranışlar (ŞÜPHE); her kural `kaynak/<dosya>:<satır>` atfıyla | sistem (atıflar), ANLZ, TKM, KTST |
-| Kapsam ve kabul paketi | PO | neler taşınıyor, neler dışarıda; kabul kriterleri, biri mutlaka eşdeğerlik | – |
-| Hedef analiz | ANLZ | her eski kural için AYNEN KORU, DEĞİŞTİR ya da BIRAK; yeni kurallar (K1...) eski kurallarla eşli | PO, **MSA (eşdeğerlik)**, TKM, KTST, UYUM (konu varsa) |
-| Teknik plan | TKM | domain, uygulama katmanı, portlar; eski tabloların portlara eşlenmesi | ANLZ, MSA, SCRT, UYUM |
-| Teslim planı | PJY | önce saf hesap, sonra akış ve portlar | sistem (plan biçimi), PO, TKM |
-| Test senaryoları, test altyapısı | KTST, OTOM | eski kurala bağlı senaryolar, altın testler; hedef yığına göre test projesi | ANLZ, MSA, KTST |
-| Her kalem | OTOM, sonra BCKD | kilitli kabul testi, sonra kod | ANLZ, MSA, TKM, KTST, SCRT |
-| Birleştirme | OTOM | eski sistemin örnek girdisiyle tam bir gün sonu, çıktı eskisiyle karşılaştırılır | TKM |
-| Entegrasyon kılavuzu | TKM | modüller, yazacağın adaptörler, yapılandırma, paralel koşum, geçiş ve geri dönüş | ANLZ, MSA |
-| Teslim, kabul, gelişim | PJY, sen, PO | teslim paketi (eski kuralların durumu dahil), senin onayın, gelişim önerileri | PO |
+| | Onay kurullu proje akışı | Proje ile çalış |
+|---|---|---|
+| Küçük bir işte ajan çağrısı (deneme motoru) | 11; Büyük Birader açıkken 15 | 3 |
+| Hakem | onay kurulu ve testler | testler ve sistem denetimleri |
+| "Bitti" tanımı | belgelere dağılmış | iş kartındaki kabul ölçütleri; sen onaylarsın |
+| Kırmızı testte geri bildirim | test çıktısının sonu | beklenen, görülen, kapsam ve denenenler |
+| Döngünün çıkışı | tur sınırı | tur sınırı ya da aynı hata iki kez |
+| Değişiklik notu | ajan yazar | kayıtlardan kodla derlenir |
+| Sana gelinen yer | öneri kartı, kapılar, kabul | iş kartı ve kabul |
 
-### Neyi farklı yapıyor
-- **Uydurma atıf geri döner.** Mevcut sistem analizindeki her atfı sistem denetler: dosya var mı, o satırlar var mı. Atıfsız ya da uydurma atıflı analiz onay kuruluna gitmeden düzeltmeye döner. Belgelerdeki atıflar tıklanır: eski sistemin o satırları **Mevcut sistem** sekmesinde vurgulanarak açılır, iddiayı kodla yan yana doğrularsın.
-- **Farklar karara bağlanır.** Doküman gün esasını 360, kod 365 diyorsa bu bir FARK'tır. Hedef analizde hangisinin geçerli olduğunu ekip oylar; anlaşamazsa soru oylarla sana gelir. Üretimdeki davranışı değiştiren her karar karar defterinde kalır.
-- **Eşdeğerlik ayrı bir onay.** MSA, hedef analizden koda kadar her aşamada "korunan kural eskisiyle aynı mı davranıyor?" diye bakar: yuvarlama, gün sayımı, sıralama, boş ve negatif durumlar.
-- **Batch mı, endpoint mi kararı ADR'dir.** Hedef yığını sen seçersin (Batch ya da REST); seçmediysen ya da eski sistemde ikisi birden varsa, eski sistemin her giriş noktası (zamanlanmış iş, ekrandan ya da başka sistemden çağrı) için Mimar `calisma_bicimi` ADR'si yazar; batch step'i de endpoint de aynı saf domain servisini çağırır, kural iki yerde yazılmaz.
-- **Altın test.** `kaynak/` altında eski sistemin örnek girdisi ve çıktısı varsa (ör. `girdi.csv`, `beklenen.csv`), birleştirme yeni kodu onunla koşar ve sonucu satır satır karşılaştırır. Anonimleştirilmiş birkaç günlük örnek koyman en güçlü güvencedir.
+### İş kartı
 
-![Analizdeki atfa tıklayınca eski sistemin satırları açılır](docs/replatform-atif.png)
+İş kartı işin sözleşmesidir ve **tek doğruluk kaynağıdır**: onayladığın kabul ölçütleri her aşamanın istemine aynen girer.
 
-### Hedef yığın
-Yeni fikirde seçersen karar defterine yazılır ve bütün ajanlar ona uyar. Seçmezsen mimar önerir.
-
-| Seçenek | Ne zaman |
+| Alan | Ne |
 |---|---|
-| Java 21 + Spring Boot (Maven) | yaygın LTS; para ve oran BigDecimal, iş mantığı saf domain'de (hexagonal) |
-| Java 25 + Spring Boot (Maven) | yeni LTS'e geçtiysen |
-| Java 21 + Spring Boot + Temporal | iş uzun, çok adımlı ve kesintide kaldığı yerden sürmesi gerekiyorsa |
-| Java 17 + Spring Batch (Oracle) | milyonlarca kayıtlı gün sonu işi; chunk, partitioning ve yeniden başlatma kararlarını mimar rakamla verir |
-| Java 17 + Spring Boot REST (Oracle) | çevrim içi servis: DTO, doğrulama, hata biçimi, idempotency, MockMvc testleri |
-| Node.js + TypeScript | Kovan'ın varsayılanı |
-| Başka bir yığın | serbest metin, ör. "Java 17 + Spring Boot 3, Gradle" |
+| Tür | Hata düzeltme, yeni özellik ya da entegrasyon. İstek yalnızca bir soruysa kart yazılmaz ([Soru](#soru-kod-istemeyen-istek)) |
+| Kabul ölçütleri | İşin bittiğini gösteren, her biri test edilebilir tek cümle; liste, en çok 12. Kabul testleri bunlardan yazılır |
+| Test komutu | Sen onaylarsın ya da yazarsın; ajan çıktısından komut alınıp koşturulmaz. Kovan komutu kilitli bir betiğe (`kod/kovan-test.sh`) yazar; ajan testleri onunla kendisi koşup sonucu görebilir (betik son satırda çıkış kodunu yazar) |
+| Yazma alanı | Ajanların dokunabileceği tek yer. İş tek taraftadır (BE ya da FE) |
+| Test alanı | Kabul testlerinin yazılıp kilitlendiği klasör |
 
-Java'da ajanlar Maven ya da Gradle ile derler ve test eder; ilk koşumda bağımlılıklar iner, internet ya da kurumun Maven deposu gerekir.
+Ölçütleri ya da yazma alanını onaylamazsan notunu yazarsın; iş kartı notunla yeniden yazılır ve iş kart onaylanmadan başlamaz. İsteği ne kadar kesin yazarsan kart o kadar doğru çıkar.
 
-**Temporal ne zaman gerekir?** Temporal, uzun süren ve adım adım ilerleyen işlerin (gün sonu gibi) kesintide kaldığı yerden sürmesini, yeniden denemeyi ve zaman aşımını altyapıya bırakır. Hesaplamanın kendisini değil, akışın dayanıklılığını çözer. Bu yüzden bir hedef yığın seçeneği olarak duruyor: hesap yine saf Java'da kalır, Temporal yalnızca akışı yönetir. Kurumunda Temporal kümesi yoksa düz Spring Boot ve idempotent adımlarla başlamak daha az iş çıkarır.
+### Döngü ve çıkışlar
+
+- **Önce kırmızı.** Kabul testi bugünkü kodda başarısız olmak zorundadır; yeşilse isteneni yakalamıyordur ve geri döner.
+- **Kısa ve yapılı geri bildirim.** Kırmızı testte yazılımcıya çıktının tamamı değil, başarısız testler ve hata satırları gider: `BEKLENEN`, `GÖRÜLEN`, `KAPSAM`. Tam çıktı fikir klasöründe (`gunluk/`) durur.
+- **Denenenler.** Her başarısız tur `.kovan/denenenler.json` dosyasına yazılır ve sonraki turun istemine girer; ajan aynı yolu yinelemesin diye.
+- **Aynı hata iki kez.** Hata art arda iki turda aynıysa (süre, satır numarası ve geçici yollar sayılmaz) ajan ilerlemiyordur: döngü tur sınırını beklemeden durur ve denenenlerle birlikte sana gelir.
+- **Kilitlenirken kırmızı değildi.** "Önce kırmızı" takımın kırmızı olduğuna bakar, tek tek teste değil. Kod aşamasında kırmızı olan bir test, kabul testi kilitlenirken görülen kırmızılar arasında yoksa bulguda ayrıca gösterilir: ya değişiklik korunan bir davranışı bozmuştur ya da testin beklentisi hatalıdır. Kilitlenirken testler tek tek koşamadıysa (derleme ya da yükleme hatası) bu işaret verilmez.
+- **Test şüphesi ve kabul testine dönüş.** Yazılımcı kilitli testi değiştiremez; testin hatalı olduğunu düşünüyorsa gerekçesiyle bildirir. Bu bildirim varsa "aynı hata iki kez" (ya da tur sınırı) durağında **Kabul testine geri gönder** seçeneği gelir. Notunu yazarsın; test, notun ve yazılımcının bildirimiyle düzeltilir ve yeniden kilitlenir. Yazılan kod korunur, yalnızca testler yeniden koşar. Kilit yalnızca senin kararınla açılır.
+- **Tur sınırı.** Her aşamada 3 tur.
+
+### Kanıt paketi
+
+Kabul kapısında yamanın yanında `cikti/degisiklik-notu.md` gelir. Bu notu ajan yazmaz; kayıtlardan derlenir: istek, iş kartı, değişen dosyalar, her denetimin son sonucu (baz çizgisi, önce kırmızı, bütün testler), tur sayıları, ajanın kendi notu, denenip işe yaramayanlar ve harcanan çağrı ile token. Amaç, senin inceleme süreni kısaltmak.
+
+### Boş projeyle başlamak
+
+Klasör vermeden de başlayabilirsin: **Boş projeyle başla**. Küçük bir servis, modül ya da betik sıfırdan yazılır.
+
+- Baz çizgisi atlanır (koşacak test yok); atıf aranmaz (okunacak kod yok).
+- Yazma alanı projenin tamamı olabilir.
+- Test komutunu iş kartında sen yazarsın (ör. `node --test`).
+- Sonuç yine yamadır; yeni, boş bir klasörde uygularsın.
+
+### Soru: kod istemeyen istek
+
+İstek yalnızca bir soruysa ("bu hesap hangi formülle yapılıyor?") ajan iş kartı yazmaz: cevabı koda atıflarıyla yazar ve işi soru olarak işaretler (`tur: soru`).
+
+- **Tek ajan çağrısı.** İş kartı durağı, baz çizgisi, kabul testi ve kod aşamaları koşmaz.
+- **Atıflar yine denetlenir.** Uydurma atıf sana gelmeden ajana geri döner.
+- **Tek kapı cevabın kabulüdür.** Kabul edersin ya da notunla geri gönderirsin. "Bu soru değil, düzelt" dersen iş kartı yeniden yazılır ve akış test ve kodla sürer.
+- **Hiçbir şey yürürlüğe girmez.** Yazma alanı ve test komutu yoktur; yama çıkmaz. Cevap `belgeler/kesif.md` dosyasındadır.
+- **Yalnızca bu akışta.** Onay kurullu proje akışında soru türü yoktur.
+
+### Korunan sınırlar
+
+Yalın akış kurulu kaldırır, sınırları kaldırmaz. Verdiğin klasöre ve sürüm kontrolüne yazılmaz, çıktı yalnızca yamadır; yazma alanı ve kilitli testler orkestratörde denetlenir; araçlarda yol hapsi ve Bash izin kalıpları aynıdır; sır taşıyabilecek dosyalar kopyalanmaz. Tek ek izin, onayladığın test komutunu taşıyan kilitli betiği koşmaktır (`bash kovan-test.sh`). Ayrıntı: [Sınır modeli](#sınır-modeli-katmanlı-savunma).
+
+### Bilinen sınırlar
+
+- **Gerçek modelle bir kez ölçüldü:** [junior sınavının](#junior-sınavı) 14 görevi, üçer deneme, Claude ile; 42 denemenin 41'i geçti (ayrıntı `sinav/BENIOKU.md`, "Tam ölçüm"). Yerel ve kurum modeliyle denenmedi; onay kurullu akışla karşılaştırılmadı. Sınav bu model için kolay kaldı: sonradan eklenen 5 zor görev de ilk turda geçti. Bu Mac'teki yerel `qwen3:8b` ile 4 kolay görevin hiçbiri geçmedi; dördü de iş kartı aşamasında takıldı. Aynı görevlerin dördü de en küçük Claude modeli (Haiku) ile ilk turda geçti; Haiku 5 zor görevi de geçti. Kurumun modeliyle sonuç bilinmiyor.
+- **Yanlış kilitli testi sen çözersin.** Test ajanı yanlış bir beklenti kilitlerse (ölçümde bir kez görüldü) döngü iki turda sana çıkar ve testi "Kabul testine geri gönder" ile düzelttirirsin. Kimin haklı olduğuna (test mi, kod mu) Kovan karar vermez; kanıtı önüne koyar.
+- **Kabul testine dönüş ve "kilitlenirken kırmızı değildi" işareti gerçek modelle sınanmadı.** İkisi de yalnızca kırmızı bir turda devreye girer; düzeltmelerden sonraki küçük ölçümde (8 deneme, hepsi geçti) kırmızı tur olmadı. Deneme motoru ve betikli testlerle sınandılar. Soru yolu ve çıkış kodunu yazan test betiği o ölçümde çalıştı (ayrıntı `sinav/BENIOKU.md`).
+- **Soru cevabının hakemi yalnızca atıf denetimidir.** Atıfın gerçek satıra gittiği sınanır; iddianın doğru olduğu sınanmaz.
+- **Kod ve güvenlik incelemesi yok.** Hakem testlerdir; yamayı sen incelersin.
+- **İş tek taraftadır** ve birimlere bölünmez; büyük iş için işi kendin böl.
+- **Proje her işte yeniden okunur.** Projeyi bir kez anlayıp sonraki işlerde kullanan harita henüz yok.
+
+### Örnekle dene
+
+**Yeni fikir → "Örnekle doldur: Taksit planında kalan kuruş"** (mevcut proje) ya da **"Merhaba dünya servisi (boş proje)"** → Mod **Deneme**. Deneme motoru boş projede isteğe bakmadan küçük bir merhaba modülü yazar; akışı ve kapıları görmek içindir.
 
 ### Gizlilik: hangi modda ne makineden çıkar
 | Mod | Kaynak kod ve belgeler | Not |
@@ -591,15 +655,6 @@ Java'da ajanlar Maven ya da Gradle ile derler ve test eder; ilk koşumda bağım
 | Hepsi Claude | Claude'a gider | |
 
 Kurum içi bir sistemse önce kurumunun politikasına bak. Buluta gitmemesi gerekiyorsa Hepsi yerel'i kullan (kurumun kendi LLM'i varsa bkz. [Kurum içi LLM ile çalıştırmak](#kurum-içi-llm-ile-çalıştırmak)) ya da adları ve verileri anonimleştirilmiş bir kopyayla çalış. Hepsi yerel daha yavaştır ve yerel model analizde Claude kadar güçlü değildir; daha çok düzeltme turu ve daha çok soru bekle.
-
-### Örnekle dene
-`ornekler/reeskont-eski/` kurgusal bir eski sistemdir: kart reeskont gün sonu PL/SQL paketi, Word analiz dokümanı ve örnek veri. Bilerek iki iz taşır: doküman gün esasını 360 diyor, kod 365 kullanıyor; aynı tarih iki kez çalışırsa çift kayıt oluşur. **Yeni fikir → Örnekle doldur: Kart reeskont gün sonu → Mod: Deneme** ile dene. Mevcut Sistem Analisti farkı satır atfıyla bulur, analist "Gün esası" sorusunu sorar, ekip bölünür ve soru sana gelir; sonunda yeni kod eski sistemin örnek çıktısıyla karşılaştırılır. Deneme motoru gerçek Java yazmaz, seçtiğin yığından bağımsız küçük bir JavaScript örneği üretir.
-
-**Kendi sistemin için:**
-- Tek bir işle başla: bir gün sonu paketi, çağırdığı yardımcılar ve onun analiz dokümanı. Bütün şemayı verme.
-- Tablo tanımlarını (DDL) ve parametre tablolarından örnekleri ekle; veri modeli oradan çıkar.
-- Eski sistemin bir günlük girdi ve çıktısını, anonimleştirerek, CSV olarak koy: altın test onu kullanır.
-- `.doc` belgeyi `.docx` olarak kaydet.
 
 ---
 
@@ -682,7 +737,7 @@ Sonraki istek için yamayı projene uygula ve aynı klasörle yeni bir iş başl
 2. `Baslat.command`'a çift tıkla. İlk seferde npm paketlerini kurar ve arayüzü derler (~1 dk); sonra tarayıcıda `http://127.0.0.1:8765` açılır.
    - macOS "doğrulanamadı" derse: **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç**. Ya da Terminal'de: `cd ~/Projeler/kovan && bash Baslat.command`
 3. **Yeni fikir** → "Örnekle doldur: Flora AI bakım paneli" → Akış **Tam yığın** → Mod **Deneme** → **Fikri başlat**. Token harcamadan bütün ekibi, soruları ve kararları görürsün.
-   Küçük bir iş denemek için "Flora AI analiz kredisi" (Mini akış), replatformu denemek için "Kart reeskont gün sonu" (Replatform akışı).
+   Yalın akışı denemek için "Taksit planında kalan kuruş" ya da "Merhaba dünya servisi (boş proje)", ekip akışını denemek için "Flora AI analiz kredisi" (Mini akış).
 4. Gerçek iş için mod: **Hibrit** (Ollama kuruluysa), **Hepsi Claude** ya da kod makineden çıkmamalıysa **Hepsi yerel**.
 
 **Gereksinimler:** macOS, **Node.js 20.19+ ya da 22.12+** (LTS önerilir), Claude Code (kurulu ve giriş yapılmış: Terminal'de bir kez `claude`). Hibrit için ayrıca Ollama 0.14+.
@@ -723,7 +778,12 @@ motorlar:
   qwen-yerel: { tur: openai, adres: http://127.0.0.1:11434/v1, model: qwen3:8b, baglam_token: 32768 }
 ```
 
-Yerel adresteki (`127.0.0.1`, `localhost`) bir motora aynı anda **tek** ajan çağrısı gider, diğerleri sırada bekler ve süreleri sıraları gelince başlar (Ollama tek istek işler). Kurum sunucusunda varsayılan 4; motor ayarında `es_zamanli` ile değişir. 8B bir model M1'de bir belgeyi 10-20 dakikada yazar; dış ayarda `ajanlar: { "*": { sure_dk: 45 } }` ile süre sınırını büyüt. Ollama'yı bağlamı büyüterek başlat: `OLLAMA_CONTEXT_LENGTH=32768 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve`. 16 GB'lık bir Mac'te 8-9B model ve 32k bağlam sığar; büyük replatform belgeleri bu bağlamı aşabilir, küçük işlerle başla.
+Yerel adresteki (`127.0.0.1`, `localhost`) bir motora aynı anda **tek** ajan çağrısı gider, diğerleri sırada bekler ve süreleri sıraları gelince başlar (Ollama tek istek işler). Kurum sunucusunda varsayılan 4; motor ayarında `es_zamanli` ile değişir. 8B bir model M1'de bir belgeyi 10-20 dakikada yazar; dış ayarda `ajanlar: { "*": { sure_dk: 45 } }` ile süre sınırını büyüt. Ollama'yı bağlamı büyüterek başlat: `OLLAMA_CONTEXT_LENGTH=32768 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 ollama serve`. 16 GB'lık bir Mac'te 8-9B model ve 32k bağlam sığar; ekip akışlarının büyük belgeleri bu bağlamı aşabilir; küçük işlerle ve Proje ile çalış'la başla.
+
+**Uzun yerel koşular.**
+- **Uyku sayılmaz.** Süre sınırları (ajan çağrısı, tek istek, test komutu, Bash) uyanık zamanla ölçülür. Mac uyurken geçen süre sınıra sayılmaz; uyanınca çağrı kaldığı yerden sürer. Mac yine de uyurken çalışmaz: pilde ve kapak kapalıyken uyur. Uzun koşuda prize tak, kapağı açık bırak; `caffeinate -i` boşta uykuyu engeller, pilde kapak kapanınca uykuyu engellemez.
+- **Bitmeyen yanıt adımı yemez.** Tek bir istek en çok adım süresinin yarısı kadar sürer (en az 15 dk; motor ayarında `istek_sure_dk`), yanıt en çok 8.192 token olur (düşünme dahil; `en_fazla_token`). Sınırda kesilen yanıt aynı adımda yeniden denenir; token sınırında kesilen belge yarım olduğu için kabul edilmez. F-010'da başarılı 88 yanıtın en uzunu 5.842 token ve 18 dakikaydı; bitmeyen 7 yanıt ise 45 dakikalık adımı tek başına yemişti.
+- **Düşünme.** `qwen3` her yanıttan önce varsayılan olarak düşünür. Kovan bu metni görmez ama süresini öder: bu Mac'te "2+2 kaç?" sorusunun cevabı ("4") için 149 token üretti. Motor ayarında `dusunme: false` düşünmeyi kapatır. Kovan bunun için iki alan gönderir: Ollama'nın okuduğu `reasoning_effort: "none"` ve vLLM ile SGLang'in okuduğu `chat_template_kwargs: {enable_thinking: false}`. Aynı soruda üretim 2 token'a indi. Ollama 0.40'ta `think: false` düşünmeyi yalnızca kısalttı, `/no_think` ise hiç etkilemedi. Düşünmeyi kapatmanın belge ve inceleme kalitesine etkisi ölçülmedi.
 
 Ollama değişkenlerini (`ANTHROPIC_BASE_URL` vb.) `~/.zshrc`'ye ya da `~/.claude/settings.json`'a yazma. Kovan bunları yalnızca yerel ajanların çağrısına koyar, Claude ajanları için temizler. `settings.json`'daki değerler ise Kovan'ın ayarını ezer.
 
@@ -796,6 +856,7 @@ curl -s https://llm.kurum.local/v1/chat/completions -H "Authorization: Bearer $K
 | Tool calling açık mı? | açık değilse `arac_bicimi: metin` |
 | Anahtar hangi başlıkta? | `anahtar_basligi` |
 | Model adı ve bağlam penceresi? | `model`, `baglam_token` |
+| Model düşünen bir model mi (Qwen3 gibi), sunucu `chat_template_kwargs` ya da `reasoning_effort` kabul ediyor mu? | `dusunme: false` |
 | İç ağ sertifikası kurumun kendi kökünden mi? | `ca_dosyasi` |
 | Ağ geçidinin zaman aşımı kaç saniye? | ajanların `sure_dk`'sı bundan kısa olmamalı |
 | Java hedefinde Maven bağımlılıkları nereden iner? | kurumun Maven aynası (`~/.m2/settings.xml`) |
@@ -821,7 +882,7 @@ Dış dosyada yazdığın her üst anahtar repodaki `kovan.yaml`'ın aynı anaht
 | `claude: false` | Claude'a hiç bağlanma; `claude` komutu aranmaz, Hepsi Claude modu kapanır |
 | `modlar: [yerel, deneme]` | arayüzde ve API'de açık modlar |
 | `yerel_motor: kurum-llm` | Hepsi yerel modunun motoru |
-| `motorlar` | repodaki motor listesinin yerine geçer. `tur: openai` alanları: `adres`, `model`, `anahtar_degiskeni` ya da `anahtar_dosyasi`, `anahtar_basligi` (varsayılan `Authorization: Bearer`), `ek_basliklar`, `ca_dosyasi`, `arac_bicimi` (`otomatik`, `openai`, `metin`), `baglam_token`, `sicaklik`, `en_fazla_token`, `en_fazla_tur` |
+| `motorlar` | repodaki motor listesinin yerine geçer. `tur: openai` alanları: `adres`, `model`, `anahtar_degiskeni` ya da `anahtar_dosyasi`, `anahtar_basligi` (varsayılan `Authorization: Bearer`), `ek_basliklar`, `ca_dosyasi`, `arac_bicimi` (`otomatik`, `openai`, `metin`), `baglam_token`, `sicaklik`, `en_fazla_token` (yanıt başına; varsayılan 8192, `0`: sınır yok), `istek_sure_dk` (tek isteğin sınırı; varsayılan adım süresinin yarısı, en az 15 dk), `dusunme` (`false`: düşünen modelde düşünmeyi kapatır), `en_fazla_tur` |
 | `ajanlar` | kart ayarlarını değiştirir: `"*"` bütün ajanlar, kart kimliği tek ajan. Yalnızca `motor`, `model`, `yerel_model` (o motordaki model), `sure_dk`, `butce_usd`, `efor`. Araçlar, izinler ve sistem promptu kartta kalır; yetki dışarıdan genişletilmez |
 
 ### Sunucu tarafı için notlar
@@ -832,9 +893,9 @@ Dış dosyada yazdığın her üst anahtar repodaki `kovan.yaml`'ın aynı anaht
 
 ### Sınırlar
 - Kovan'ın çalıştığı makinede Node.js 20.19+ ya da 22.12+ ve `bash` gerekir (test betikleri ve Bash aracı). Windows'ta Git Bash ya da WSL gerekir; denenmedi.
-- İstekler akışsız (streaming yok). Ağ geçidi uzun yanıtları belli bir sürede kesiyorsa ajan yarıda kalır; geçidin zaman aşımını ajan sürelerine göre ayarla.
+- İstekler akışsız (streaming yok). Ağ geçidi uzun yanıtları belli bir sürede kesiyorsa ajan yarıda kalır; geçidin zaman aşımını ajan sürelerine göre ayarla. Kovan'ın kendi istek sınırı `istek_sure_dk`'dır (varsayılan adım süresinin yarısı).
 - Kurum LLM'inde maliyet 0 görünür; token sayıları adım adım tutulur.
-- Kovan'ın kendi Read aracı metin dosyalarını okur. Replatform kaynağında analiz dokümanı `.docx` (HTML'e çevrilir), `.md`, `.txt`, `.html` ya da `.csv` olmalı; `.pdf`, `.xlsx` ve görseller bu motorda okunamaz.
+- Kovan'ın kendi Read aracı metin dosyalarını okur. Eklerde analiz dokümanı `.docx` (HTML'e çevrilir), `.md`, `.txt`, `.html` ya da `.csv` olmalı; `.pdf`, `.xlsx` ve görseller bu motorda okunamaz.
 
 ---
 
@@ -854,7 +915,7 @@ Dış dosyada yazdığın her üst anahtar repodaki `kovan.yaml`'ın aynı anaht
 | Ürün Sahibi (PO) | Claude | kapsam ve kabul paketi, gelişim önerileri | analiz, UX, teslim planı, test senaryoları, teslim paketi | oy verir |
 | İş Analisti (ANLZ) | Claude | analiz belgesi | UX, teknik plan, test senaryoları, kabul testleri (senaryo), kod (uygunluk) | oy verir |
 | UX Tasarımcı (UX) | Claude | `tasarim/`: akışlar, tıklanabilir prototip, arayüz sözleşmesi | FE kalemleri | – |
-| Ana Mimar (TKM) | Claude | teknik plan ve uygulama sırası; replatformda entegrasyon kılavuzu | analiz, teslim planı, kod, birleştirme | oy verir |
+| Ana Mimar (TKM) | Claude | teknik plan ve uygulama sırası | analiz, teslim planı, kod, birleştirme | oy verir |
 | Proje Yöneticisi (PJY) | Claude | teslim planı (iş kalemleri), teslim paketi | – | – |
 | Test Analisti (KTST) | Claude | kalemlere bağlı FE + BE test senaryoları | analiz (uç durum ve kalite), test altyapısı, kabul testleri, kod (test hilesi) | – |
 | Test Otomasyon (OTOM) | Claude | test altyapısı, her kalemin kabul testleri (kilitlenir), uçtan uca senaryolar | – | – |
@@ -863,7 +924,7 @@ Dış dosyada yazdığın her üst anahtar repodaki `kovan.yaml`'ın aynı anaht
 | Güvenlik (SCRT) | Claude | – | teknik plan, kod (yalnızca KRİTİK/YÜKSEK için DÜZELT) | – |
 | **Büyük Birader (BB)** | Claude | – | onay kurulunda değil, üstünde: her aşamada kuruldan sonra işin tamamına bakar; Uygun, Dikkat ya da Veto | – |
 | Mevzuat ve Uyum (UYUM) | Claude | – | analiz; konu varsa UX ve teknik plan | – |
-| Mevcut Sistem Analisti (MSA) | Claude | replatformda mevcut sistem analizi (salt okunur, koda atıflı) | hedef analiz, teknik plan, test senaryoları, kabul testleri, kod ve entegrasyon kılavuzu (eşdeğerlik) | – |
+| Mevcut Sistem Analisti (MSA) | Claude | iş kartı ve keşif (salt okunur, koda atıflı) | onay kurullu proje akışında fark analizi, teknik plan, kod (mevcut davranış) | – |
 
 **Rolleri ve sınırları kim belirliyor?** Kartlar, yaygın yazılım ekibi rollerinden çıkarılmış bir başlangıç taslağıdır; kod değil, `ajanlar/*.md` dosyalarında düz metindir. Her kartta rol, görev, "Sınırların" listesi, ne zaman soru soracağı ve inceleyen olduğunda neye bakacağı yazar. Yazma alanı, araçlar ve izinli komutlar ise ön bilgide ve akış dosyasında tanımlıdır ve sistem tarafından uygulanır. Kendi ekibinin gerçek iş tanımlarıyla değiştirmen beklenir: kartı düzenle, Kovan'ı yeniden başlat.
 
@@ -875,7 +936,7 @@ Dış dosyada yazdığın her üst anahtar repodaki `kovan.yaml`'ın aynı anaht
 
 ## Üretilen uygulamanın yığını
 
-Yeni fikirde bir **hedef yığın** seçersen (Java 21 + Spring Boot vb., bkz. [Replatform](#hedef-yığın)) ajanlar onunla çalışır. Seçmezsen ve fikir ya da kararların başka bir şey söylemiyorsa şu yığın:
+Yeni fikirde bir **hedef yığın** seçersen (Java 21 + Spring Boot vb., bkz. [Hedef yığın](#hedef-yığın)) ajanlar onunla çalışır. Seçmezsen ve fikir ya da kararların başka bir şey söylemiyorsa şu yığın:
 
 | Katman | Teknoloji | Klasör | Kim yazar |
 |---|---|---|---|
@@ -890,6 +951,23 @@ Yeni fikirde bir **hedef yığın** seçersen (Java 21 + Spring Boot vb., bkz. [
 - İlk test koşumunda npm paketleri ve Playwright'ın chromium'u iner; test süre sınırları buna göre geniş tutuldu.
 - Arayüzde **UX prototipi** ve **Frontend (build)** önizleme düğmeleri, sandbox'ta yeni sekmede açılır.
 
+### Hedef yığın
+Yeni fikirde seçersen karar defterine yazılır ve bütün ajanlar ona uyar. Seçmezsen mimar önerir.
+
+| Seçenek | Ne zaman |
+|---|---|
+| Java 21 + Spring Boot (Maven) | yaygın LTS; para ve oran BigDecimal, iş mantığı saf domain'de (hexagonal) |
+| Java 25 + Spring Boot (Maven) | yeni LTS'e geçtiysen |
+| Java 21 + Spring Boot + Temporal | iş uzun, çok adımlı ve kesintide kaldığı yerden sürmesi gerekiyorsa |
+| Java 17 + Spring Batch (Oracle) | milyonlarca kayıtlı gün sonu işi; chunk, partitioning ve yeniden başlatma kararlarını mimar rakamla verir |
+| Java 17 + Spring Boot REST (Oracle) | çevrim içi servis: DTO, doğrulama, hata biçimi, idempotency, MockMvc testleri |
+| Node.js + TypeScript | Kovan'ın varsayılanı |
+| Başka bir yığın | serbest metin, ör. "Java 17 + Spring Boot 3, Gradle" |
+
+Java'da ajanlar Maven ya da Gradle ile derler ve test eder; ilk koşumda bağımlılıklar iner, internet ya da kurumun Maven deposu gerekir.
+
+**Temporal ne zaman gerekir?** Temporal, uzun süren ve adım adım ilerleyen işlerin (gün sonu gibi) kesintide kaldığı yerden sürmesini, yeniden denemeyi ve zaman aşımını altyapıya bırakır. Hesaplamanın kendisini değil, akışın dayanıklılığını çözer. Bu yüzden bir hedef yığın seçeneği olarak duruyor: hesap yine saf Java'da kalır, Temporal yalnızca akışı yönetir. Kurumunda Temporal kümesi yoksa düz Spring Boot ve idempotent adımlarla başlamak daha az iş çıkarır.
+
 ---
 
 ## Büyütmek
@@ -898,10 +976,45 @@ Yeni fikirde bir **hedef yığın** seçersen (Java 21 + Spring Boot vb., bkz. [
 - **Ajan başına farklı yerel model:** kartta `yerel_model: qwen3.6:27b` gibi bir satır ekle.
 - **Yeni akış:** bir YAML'ı kopyala. Aşama ekle, `dogrulama` altına inceleyen ya da komut ekle, `yazabilir` ile yazma alanını ver.
 - **Kalem adımları:** `tur: kalemler` aşamasındaki `adimlar` her kalem için tekrarlanır. Yer tutucular: `{kalem}` (P1), `{kalem_kucuk}` (p1), `{baslik}`, `{kapsam}`, `{kabul}`, `{bagimli}`, `{gelistirici}`, `{alan}` (backend), `{taraf}` (be). Bir onaycıyı yalnızca bir taraftaki kalemlerde çalıştırmak için `taraf: fe`.
-- **Onay kapısı ve Büyük Birader:** aşamaya `kapi: true` yazarsan "Planlama aşamalarında" seçiliyken o aşamanın sonunda kararlar sana gelir. Akışın başına `buyuk_birader: false` yazarsan o akışta Büyük Birader çalışmaz. Kapı ya da Büyük Birader açıkken her ajan çıktısının sonunda `kovan-ozet` bloğu istenir ve sistemce denetlenir.
+- **Onay kapısı ve Büyük Birader:** aşamaya `kapi: true` yazarsan "Planlama aşamalarında" seçiliyken o aşamanın sonunda kararlar sana gelir. Akışın başına `buyuk_birader: false` yazarsan o akışta Büyük Birader çalışmaz. Kapı ya da Büyük Birader açıkken her ajan çıktısının sonunda `kovan-ozet` bloğu istenir ve sistemce denetlenir. Blok eksik ya da bozuksa Kovan aşamayı reddetmeden önce aynı ajana araçsız, kısa bir ek çağrı yapar (aşama başına turda bir kez): ajan yalnızca bloğu yazar, blok belgenin sonuna eklenir. Ek çağrı da başaramazsa bulgu ajana döner.
 - **Mevcut proje akışı** (`kaynak: proje`): ilk aşama `tur: kesif` olmalı. `kosul: { boyut: [orta, buyuk], taraf: [fe] }` aşamayı yalnızca o işlerde koşturur; `tur: kontrol` ajansız bir komut aşamasıdır; komut doğrulayıcısında `dizin: proje` komutu proje kökünde, `beklenen: kirmizi` ise "başarısız olmalı" diye koşturur. Yer tutucular öneri kartından dolar: `{test_komutu}`, `{yazma_alani}`, `{test_alani}`. Kod yazan her aşamada `yazabilir` zorunludur.
-- **Atlanabilir onaycı:** `atlanabilir: true` olan onaycı, fikir için bir kez "kapsam dışı" dediyse sonraki aşamalarda çağrılmaz (Mevzuat böyle).
+- **Atlanabilir onaycı:** `atlanabilir: true` olan onaycı, fikir için bir kez "kapsam dışı" dediyse sonraki aşamalarda çağrılmaz (Mevzuat böyle). Tur sınırında projenin sahibi de onu bu fikirde devreden çıkarabilir; bu yüzden bu bayrağı güvenlik, test ya da eşdeğerlik onaycısına verme.
 - **Kural:** Yeni bir ajanı, ölçtüğün bir hata türünü yakalamak için ekle. Her yeni devir bağlam kaybı, süre ve maliyet getirir. (Büyük Birader bu kuralın bilinçli istisnası: aşamalar arası tutarlılığa bakan başka kimse yok. Vetolarının kaçının haklı çıktığını `belgeler/birader-defteri.md`'den izle.)
+
+---
+
+## Junior sınavı
+
+Kovan'ın, kıdemlinin junior'a vereceği işleri ne kadar tutarlı bitirdiğini ölçen görev seti: 19 görev (5'i zor), dört beceri
+(hata düzeltme, yeni özellik, sıfırdan küçük iş, koda atıflı soru). Kovan'da yapılan bir değişikliğin işe yarayıp
+yaramadığı, aynı görevler önce ve sonra koşularak anlaşılır.
+
+```
+görev (istek + başlangıç projesi) ──▶ Kovan ──▶ sonuç ──▶ hakem (gizli test, cevap anahtarı) ──▶ rapor
+                                        ▲
+                             vekil kıdemli: sorularda önerileni seçer, durakları sayar
+```
+
+- **Hakem koddur.** Kod görevinde gizli testleri koşar; soru görevinde cevaptaki formu anahtarla karşılaştırır ve
+  atıfların gerçek satırlara gittiğini denetler. Ajanın ne dediğine değil, sonuca bakar.
+- **Geçti** demek: hakem geçirdi ve Kovan işi kendi başına bitirdi. Rapor ayrıca tutarlı başarıyı (aynı görevin her
+  denemede geçmesi), erken zaferi (Kovan "bitti" dedi ama hakem kırmızı), durak sayısını, çağrı ve token'ı verir.
+- **Sınav kendi kendini sınar.** `npm test` her görevde başlangıç durumunun kırmızı, örnek çözümün yeşil olduğunu
+  model koşturmadan doğrular.
+
+```bash
+npm run sinav -- --mod deneme
+```
+
+Sınanan sistem `--hedef` ile seçilir: `cekirdek` (varsayılan) görevleri yalın [Proje ile çalış](#proje-ile-çalış-iş-kartı-test-kod)
+akışında, `bugunku` onay kurullu proje akışında ve Mini'de koşar. Aynı görevleri ikisinde koşup raporları karşılaştırmak,
+yalın akışın işe yarayıp yaramadığını söyler.
+
+Deneme modu token harcamaz ve yalnızca boru hattını sınar. Gerçek modelle koşu (`--mod claude`, `yerel`, `hibrit`)
+token ya da saat harcar; `--gercek` verilmeden başlamaz. Koşu canlı Kovan'a dokunmaz: kendi klasöründe
+(`sinav-sonuc/<zaman>-<hedef>-<mod>/`) ayrı bir Kovan kurar, port açmaz.
+
+Görev biçimi, hakemin kuralları, vekil kıdemli, yeni görev eklemek ve bilinen sınırlar: [`sinav/BENIOKU.md`](sinav/BENIOKU.md).
 
 ---
 
@@ -913,7 +1026,8 @@ Yeni fikirde bir **hedef yığın** seçersen (Java 21 + Spring Boot vb., bkz. [
 | `npm run deneme` | Aynısı; yeni fikirlerde varsayılan mod deneme |
 | `npm run gelistir` | Vite geliştirme sunucusu (5173), API istekleri çalışan Kovan'a (8765) gider; arayüzde anında yenileme |
 | `npm run build` | Arayüzü `arayuz/dist`'e derler |
-| `npm test` | Vitest: akışlar, sınırlar, motorlar, HTTP güvenliği |
+| `npm test` | Vitest: akışlar, sınırlar, motorlar, HTTP güvenliği, sınav kâğıdının kendi sınaması |
+| `npm run sinav -- --mod deneme` | [Junior sınavı](#junior-sınavı): görevleri Kovan'a verir, sonucu hakeme götürür, rapor yazar. `--liste` görevleri sayar |
 | `npm run typecheck` | Sunucu ve arayüz için TypeScript denetimi |
 
 Testler gerçek `claude`'u ya da bir LLM'i çağırmaz: `sunucu/test/yardimci/sahte-claude.mjs` gerçek CLI'ın JSON çıktısını taklit eder; yerel motor testleri sahte bir Ollama, kurum LLM'i testleri sahte bir OpenAI uyumlu sunucuyla koşar.
@@ -932,6 +1046,16 @@ Claude Code ile geliştiriyorsan proje kuralları ve yapı `CLAUDE.md`'de; kişi
 | "İstem modelin bağlamına sığmıyor" | Yerel ya da kurum modelinin bağlamı bu aşamanın girdisine yetmiyor; Kovan istemi kırptırmak yerine durdu. Daha büyük bağlamlı model kullan (motor ayarında `baglam_token`'ı da güncelle) ya da aşamayı Hibrit modda Claude'a ver |
 | İş kalemi tur sınırında ve yazılımcı "Test şüphesi" bildiriyor (kilitli testin kendisi hatalı) | **Kabul testine geri gönder**'i seç ve testte neyin yanlış olduğunu nota yaz. Kalemin kabul testi notla yeniden açılır, Test Otomasyon düzeltir, onay kurulu bakar, test yeniden kilitlenir; yazılan kod korunur ve iş kalemi yeniden doğrulanır. Kilitli testi elle değiştirme: Kovan geri alır |
 | "Belge bütünlüğü: GEÇERSİZ" | Ajan revizyonda belgeyi kısmen ya da baştan yazdı; önceki sürüm geri kondu, bulgu ajana döndü. Genelde sonraki turda düzelir |
+| "No test files found" ve altında `include: sunucu/test/**/*.test.ts` | Projenin Vitest'i ayar dosyasını üst klasörlerde arıyor ve Kovan'ın kendi `vitest.config.ts`'ini buluyordu. Kovan artık her fikrin klasörüne aramayı durduran boş bir `vitest.config.mjs` koyar; bu sürümden önce başlamış fikirde de ilk test komutundan önce konur |
+| "Kırmızı (çıkış kodu 0, ama "Test Files  2 failed")" | Test betiği hatayı yutuyor (`\|\| exit 0`, `\|\| true`). Kovan çıktıdaki başarısız testi esas alır; betiği düzelttir |
+| Mevzuat, kişisel veri olmayan bir işte her turda rıza metni istiyor | Tur sınırında **Bu fikirde devreden çıkar: Mevzuat ve Uyum**'u seç; istersen nedenini nota yaz (ör. "bu işte kişisel veri yok"). Seçenek yalnızca kapsamı yoksa atlanabilen onaycılarda görünür. Sonraki fikirlerde Yeni fikir formunun **Onay kurulu** bölümünde baştan işaretle |
+| "baştan devreden çıkarılamaz" | Yalnızca akışta `atlanabilir: true` olan onaycılar (hazır akışlarda Mevzuat) çıkarılabilir; Mini'de çıkarılacak onaycı yok |
+| "Süre sınırı aşıldı ... N yanıt istek başına sınırda kesildi" ya da "Modelin yanıtı ... içinde N kez bitmedi" | Model bitmeyen bir yanıt üretiyor (düşünme döngüsü ya da tekrar). Düşünen modelde motor ayarına `dusunme: false` yaz; olmuyorsa daha büyük model dene. Yavaş bir makinede yanıtlar gerçekten uzun sürüyorsa `istek_sure_dk`'yı büyüt |
+| "Yanıt token sınırında kesildi" | Yanıt 8.192 token'ı (düşünme dahil) aştı. Düşünen modelde önce `dusunme: false` dene; belge gerçekten uzunsa motor ayarında `en_fazla_token: 16384` yaz |
+| Süre aşımı mesajında "bilgisayarın uykuda geçirdiği N dk sayılmadı" | Bilgi: uyku sınıra sayılmadı, süre uyanıkken doldu. Asıl neden mesajın başında |
+| `dusunme: false` ile "Sunucu isteği reddetti (HTTP 400)" | Sunucu `reasoning_effort` ya da `chat_template_kwargs` alanını tanımıyor; `dusunme` satırını kaldır |
+| Onaycı ufak şeyler için aşamayı durduruyor | Bu sürümde yalnızca ÖNEMLİ bulgu durdurur; KÜÇÜK bulgular not olarak geçer. Onaycı önem yazmadıysa bulgu önemli sayılır; bu tekrarlıyorsa modelin inceleme kurallarına uymadığını gösterir (küçük yerel modellerde görülür) |
+| "Hüküm (UYGUN/DIKKAT/VETO) okunamadı" (yerel ya da kurum motorunda) | Bu sürümde giderildi: hüküm modelin yazdığı JSON'daki `hukum` alanından okunur |
 | "ADR biçimi: GEÇERSİZ" | Mimar'ın `kovan-adr` bloğu eksik ya da bozuk; sistem bulguyu mimara geri gönderir, genelde bir sonraki turda düzelir. Tur sınırına gelirse bulgulardaki maddeye bak (ör. "en az iki seçenek olmalı", "'calisma_bicimi' alanında bir ADR yok") |
 | "Port 8765 kullanımda" | Kovan zaten açık olabilir; değilse `kovan.yaml`'da `port`'u değiştir |
 | "Yerel hazır değil: Ollama'ya ulaşılamadı" | Ollama uygulamasını aç |
@@ -956,7 +1080,7 @@ Claude Code ile geliştiriyorsan proje kuralları ve yapı `CLAUDE.md`'de; kişi
 | "Baz çizgisi: projenin testleri işe başlamadan kırmızı" | Proje zaten kırık ya da komut bu makinede çalışmıyor. **Test komutunu değiştir** ile komutu daralt (ör. `mvn -q test -pl hesap-modulu`) ya da kurulum ekle (`npm ci && npm test`); ayrıntıdaki çıktıya bak |
 | "Önce kırmızı: YEŞİL (kırmızı bekleniyordu)" | Yeni test bugünkü kodda geçiyor: ya isteneni yakalamıyor ya da test komutun yeni testin klasörünü koşmuyor. Tur sınırına gelirse test komutunu ve öneri kartındaki test alanını kontrol et |
 | "İş önerisi: GEÇERSİZ" | Keşfin `kovan-is` bloğu eksik, yazma yolu `proje/` dışında ya da projede karşılığı yok; sistem bulguyu keşfe geri gönderir, genelde sonraki turda düzelir |
-| "Karar özeti: GEÇERSİZ" | Ajan çıktısının sonuna `kovan-ozet` bloğunu yazmamış ya da eksik yazmış; bulgu ajana döner, genelde sonraki turda düzelir. Zayıf bir yerel modelde tekrarlıyorsa daha büyük model dene ya da o fikirde onay kapılarını "Yalnızca sonda" yapıp `buyuk_birader: false` ile Büyük Birader'i kapat (özet o zaman istenmez) |
+| "Karar özeti: GEÇERSİZ" | Ajan çıktısının sonuna `kovan-ozet` bloğunu yazmamış ya da eksik yazmış, Kovan'ın kısa ek çağrısı ("Karar özeti (ek çağrı)" adımı) da bloğu yazamamış; bulgu ajana döner, genelde sonraki turda düzelir. Zayıf bir yerel modelde tekrarlıyorsa daha büyük model dene ya da o fikirde onay kapılarını "Yalnızca sonda" yapıp `buyuk_birader: false` ile Büyük Birader'i kapat (özet o zaman istenmez) |
 | "Büyük Birader ... aşamasını N. kez veto etti" | Veto sınırı doldu, karar sende. Bulguyu oku: haklıysa **Bir tur daha**, değilse **Olduğu gibi kabul et**. Sık oluyorsa `en_fazla_veto`'yu düşür ya da kartındaki veto ölçütlerini daralt |
 | "Büyük Birader ... aşamasını değerlendiremedi" | Modeli cevap vermedi ya da hükmü okunamadı. **Tekrar dene** ya da **Bu aşamada Büyük Birader olmadan devam et**; sonraki aşamalarda yine bakar |
 | "Kanıtsız veto" notu | Büyük Birader veto etti ama dayanak göstermedi; sistem hükmü Dikkat'e düşürdü ve aşamayı geri çevirmedi |
@@ -973,6 +1097,20 @@ Claude Code ile geliştiriyorsan proje kuralları ve yapı `CLAUDE.md`'de; kişi
 | FE testleri ilk seferde uzun sürüyor | `test-fe.sh` Playwright'ın chromium'unu kuruyor (bir kerelik) |
 | "İzin reddi" görüyorsun ve o komut gerçekten gerekli | Kartın `izinli_komutlar` listesine ekle |
 | Ajanın ne gördüğünü merak ediyorum | Zaman çizelgesinde adıma tıkla, ya da `calisma/F-xxx/gunluk/adim-N.json` |
+| Sınav: "... modunda gerçek model çağırır: token ya da saat harcar" | Deneme dışındaki modlar onay ister: komuta `--gercek` ekle. Boru hattını denemek için `--mod deneme` yeter |
+| Sınav: "Böyle bir görev yok", "Bilinmeyen beceri" ya da "Bilinmeyen hedef" | `npm run sinav -- --liste` görevleri ve becerilerini gösterir; hedef `cekirdek` ya da `bugunku` olur |
+| "'Kod' aynı hatayı iki tur üst üste üretti; ilerleme yok" (başlık: Aynı hata iki kez) | Yalın akışta ajan aynı kırmızı sonucu iki kez üretti. Ekranda denenenler ve son hata var: notunla **Bir tur daha** ver (ne denemesini istediğini yaz) ya da durdur. Yazılımcı kilitli testin hatalı olduğunu bildirdiyse ekranda bildirimi ve **Kabul testine geri gönder** seçeneği de vardır: testte neyin yanlış olduğunu yaz; test düzeltilir, kod korunur |
+| "Testte neyin yanlış olduğunu not olarak yaz; Test Otomasyon bu notla düzeltir." | **Kabul testine geri gönder** notsuz seçildi. Kilitli test senin gerekçenle açılır; bir cümle yeter (ör. "küçük tutarda son taksit 34 olmalı") |
+| "tur: soru yalnızca 'Proje ile çalış' akışında geçerli" | Onay kurullu proje akışında ajan işi soru saydı. Bu akışta soru türü yok; soruyu **Proje ile çalış** ile sor ya da isteği bir değişiklik olarak yaz |
+| "... akışı projenin klasörüyle başlar: projenin bu makinedeki yolunu yaz ya da boş projeyle başla" | Proje ile çalış'ta ya bir klasör ver ya da **Boş projeyle başla**'yı işaretle |
+| "... akışı boş projeyle başlamaz" | Boş proje yalnızca Proje ile çalış başlangıcında var; ekip akışları fikir metniyle başlar |
+| İş kartı geri dönüyor: "kabul boş" ya da "kabul bir liste olmalı" | Ajan kabul ölçütlerini listelemedi; kendi düzeltir. Yerel modelde tekrarlıyorsa isteği daha kesin yaz (ne olunca bitmiş sayılacak) |
+| Akış dosyası yüklenmiyor: "yalın akışta onay kurulu, ara kapı ... olmaz" | `yalin: true` akışta hakem yalnızca komut ve sistem denetimidir; onaycı istiyorsan akıştan `yalin: true` satırını kaldır |
+| Sınav: "atlandı: bu makinede javac yok" | Java görevleri JDK 17+ ister; kurulu değilse atlanır ve başarısız sayılmaz. JDK kurunca yeniden koş |
+| Sınav koşusu yarıda kesildi (kota, kapanan bilgisayar) | Aynı komutu `--devam <koşu klasörü>` ile ver: biten denemeler yeniden koşmaz. Sonuç her denemeden sonra `sonuc.json` ve `rapor.md` dosyalarına yazılır |
+| Sınav: "Bu klasördeki koşu ... hedefi ve ... moduyla yapılmış" | `--devam` ile sürdürülen koşu ilk koşuyla aynı `--hedef` ve `--mod` ile verilmelidir |
+| Sınav: "Sınav görevleri hatalı" | `sinav/gorevler/<id>/gorev.yaml` eksik ya da yanlış; mesaj hangi alanın neden reddedildiğini yazar |
+| Sınavda bir deneme "tur_siniri", "hata" ya da "butce" ile bitti | Kovan o işte insana ihtiyaç duydu; vekil kıdemli kurtarmaz ve deneme kalır. Ayrıntı `sinav-sonuc/.../calisma/F-xxx` altında |
 
 Kullanım sütunu Claude Code'un tahminidir. Abonelikte faturalanmaz ama kullanım limitinden yer. Yerel adımlarda sıfırdır.
 
@@ -986,13 +1124,27 @@ Kullanım sütunu Claude Code'un tahminidir. Abonelikte faturalanmaz ama kullan�
 - [x] Derin planlama: teslim planı, iş kalemleri, kalem başına kabul testi
 - [x] Gelişim önerileri, gelişim defteri ve yeni sürüm
 - [x] Tek tık Ollama kurulumu
-- [x] Replatform: mevcut sistemi koda atıflarla anlama, eşdeğerlik onayı, altın test, entegrasyon kılavuzu
+- [x] Replatform akışı (v0.5; sonra kaldırıldı: yeniden yazma artık "Proje ile çalış" içinde istenen işlerdir)
 - [x] Hepsi yerel modu: kod ve belgeler makineden çıkmaz
 - [x] Kurum içi LLM: OpenAI uyumlu motor, Kovan'ın kendi ajan döngüsü, repo dışından ayar dosyası
-- [x] Mimari karar kayıtları (ADR): seçenekli, makineyle denetlenen, kodda kilitli; replatformda batch/endpoint kararı zorunlu
+- [x] Mimari karar kayıtları (ADR): seçenekli, makineyle denetlenen, kodda kilitli
 - [x] Mevcut proje üzerinde iş: hata, özellik, entegrasyon; keşif ve öneri kartı, baz çizgisi, önce kırmızı test, yama çıktısı
 - [x] Büyük Birader: her aşamanın sonunda işin tamamına bakan, kanıtla veto edebilen göz
 - [x] Aşama sonu onay kapıları: karar özeti madde madde, mimari seçim sende; ajanla konuşma ve karara bağlama
+- [x] Junior sınavı: 19 görev (5'i zor), kod hakem (gizli test, cevap anahtarı), vekil kıdemli, tutarlı başarı raporu
+- [x] Proje ile çalış (yalın akış): iş kartı ve kabul ölçütleri, kurulsuz döngü, beklenen/görülen geri bildirim, aynı hata çıkışı, kanıt paketi, boş proje
+- [x] Junior sınavının gerçek modelle ilk ölçümü: yalın akış, Claude, 14 görev x 3 deneme (41/42)
+- [x] Ölçümün gösterdiği düzeltmeler: aynı hata durağında kabul testine geri gönderme, "kilitlenirken kırmızı değildi" işareti, soru yolu, iş kartında serbest metnin YAML'ı bozmaması, çıkış kodunu yazan test betiği
+- [x] Düzeltmelerin küçük yeniden ölçümü (8 deneme): soru yolu ve test betiği çalıştı
+- [ ] Kabul testine dönüşün gerçek modelle sınanması (kırmızı tur gerektirir; sınavda vekil kuralı ya da bilerek yanlış test)
+- [x] Daha zor sınav görevleri: yanıltıcı mevcut test, belirsiz istek, ortak yardımcı tuzağı, çok dosyalı değişiklik, belgesi koddan ayrışan soru
+- [x] Zor görevlerin ilk ölçümü (Claude, birer deneme): 5/5
+- [ ] Sınavın hedef modelle (yerel ya da kurum modeli) ölçümü; onay kurullu akışla karşılaştırma (`--hedef bugunku`); zor Java ve PL/SQL görevleri
+- [ ] Kanıt paketinde, beklentisi değişen mevcut testlerin ayrıca gösterilmesi
+- [x] Küçük modele yardım: küçük projede envanterde bütün dosyalar, örnekli ret mesajları, daha bağışlayıcı iş kartı okuyucusu, biçim kurallarının istemin sonunda olması
+- [ ] Bu düzeltmelerden sonra yerel modelle yeniden ölçüm
+- [ ] Proje haritası ve bellek: projeyi bir kez anla, dersleri sonraki işlere taşı; soruya atıflı cevap için ayrı yol
+- [ ] Motorda kalan replatform kodunun temizlenmesi
 - [ ] Büyük Birader'in birden çok fikri birlikte izlemesi; vetolarının isabet oranı raporu
 - [ ] Sıfırdan başlangıçta da öneri kartı: Mini, Standart ve Tam yığının tek akışta birleşmesi
 - [ ] Mevcut proje işinde yaşayan belgeler: kuralların ve kararların iş iş birikmesi

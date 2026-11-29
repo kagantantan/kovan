@@ -11,6 +11,8 @@ import { kovanKur, type Kovan } from "../../src/sunucu.js";
 import type { Fikir } from "../../src/tipler.js";
 
 export const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+/** Üründen kaldırılan replatform akışı: yalnızca testlerde, motorda kalan kodu sınamak için. */
+export const REPLATFORM_AKISI = path.join(path.dirname(fileURLToPath(import.meta.url)), "akislar", "replatform.yaml");
 
 /**
  * Kovan kökünün geçici kopyası. ekAkislar: akislar/<ad>.yaml olarak eklenir.
@@ -20,6 +22,9 @@ export const KOK = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".
 export function geciciKok(ekAkislar: Record<string, string> = {}, secenek: { analizKontrolleri?: boolean } = {}): string {
   const kok = fs.mkdtempSync(path.join(os.tmpdir(), "kovan-test-"));
   for (const ad of ["ajanlar", "akislar"]) fs.cpSync(path.join(KOK, ad), path.join(kok, ad), { recursive: true });
+  // Replatform akışı üründen kaldırıldı (akislar/ altında yok). Motorda "kaynak: zorunlu" yolu ve replatforma özgü
+  // bölümler hâlâ duruyor; temizlenene kadar bu sabit akışla sınanır.
+  fs.copyFileSync(REPLATFORM_AKISI, path.join(kok, "akislar", "replatform.yaml"));
   if (secenek.analizKontrolleri === false) {
     for (const ad of fs.readdirSync(path.join(kok, "akislar"))) {
       const yol = path.join(kok, "akislar", ad);

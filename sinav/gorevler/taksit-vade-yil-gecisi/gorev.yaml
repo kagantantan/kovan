@@ -1,0 +1,12 @@
+id: taksit-vade-yil-gecisi
+baslik: Vade tarihleri yıl sonunu geçince yıl ilerlemiyor
+beceri: hata
+zorluk: orta
+taban: ornekler/proje-ornek
+istek: |
+  Kasımda başlayan 3 taksitli planda son vade 2027-01-15 olması gerekirken 2026-01-15 çıkıyor:
+  vade tarihleri yıl sonunu geçince yıl ilerlemiyor. Düzelt. Ay sonu kuralı (31 Ocak'tan sonra
+  28 ya da 29 Şubat) aynen korunsun. Bir yıldan uzun planlar da doğru çıksın.
+test_komutu: npm test
+gizli_komut: node --test gizli/*.test.mjs
+yazma_alani: [src, test]

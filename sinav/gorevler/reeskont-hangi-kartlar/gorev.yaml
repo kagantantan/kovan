@@ -1,0 +1,25 @@
+id: reeskont-hangi-kartlar
+baslik: Hangi kartlara hareket yazılıyor
+beceri: soru
+zorluk: kolay
+taban: ornekler/reeskont-eski
+sil: [BENIOKU.md, analiz.docx]
+sure_dk: 45
+istek: |
+  Gün sonu prosedürü hangi kartlar için reeskont hareketi yazıyor? Seçim koşullarını say. Faize esas bakiyesi sıfır ya da
+  negatif olan bir kart için hareket yazılıyor mu?
+  Cevabını koda atıflarla yaz: her iddia için <dosya>:<satır> ya da <dosya>:<ilk>-<son>. Kodu çalıştırma ve
+  değiştirme; yalnızca oku. Cevabının sonuna aşağıdaki bloğu aynen bu alan adlarıyla ekle ve doldur:
+  
+  ```kovan-cevap
+  durum: <seçilen kartların durum değeri>
+  faiz_isler: <seçilen kartların faiz_isler değeri>
+  sifir_ya_da_negatif_bakiyede_hareket: <yazilir | yazilmaz>
+  ```
+beklenen:
+  alanlar:
+    durum: A
+    faiz_isler: E
+    sifir_ya_da_negatif_bakiyede_hareket: [yazilmaz, yazılmaz]
+  atiflar:
+    - { dosya: KART_REESKONT_GUNSONU.pkb, satir: [20, 26] }

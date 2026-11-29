@@ -1,0 +1,13 @@
+id: faiz-kapali-kart
+baslik: Kapalı karta faiz tahakkuk ediyor
+beceri: hata
+zorluk: kolay
+taban: sinav/projeler/faiz-java
+istek: |
+  Kapalı kartlara (durum K) da faiz tahakkuk ediyor. Yalnızca durumu A olan ve faiz işleyen kartlar
+  tahakkuka girmeli. Sıfır tutarlı tahakkuk yazılmamaya ve sonuç kart numarası sırasında olmaya devam
+  etsin. Proje bağımlılıksız; testler sh test.sh ile koşar.
+test_komutu: sh test.sh
+gizli_komut: sh gizli/test.sh
+yazma_alani: [src]
+gerekenler: [javac, java]

@@ -9,9 +9,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { HttpHatasi, baglantiHatasi, jsonIstek, type AracBicimi, type BaglantiAyari, type DonguSonucu } from "./ajan/dongu.js";
 import type { AjanKarti } from "./kartlar.js";
-import { sonuc, sureciOldur, yedekJsonTalimati, type AjanCagrisi, type AjanSonucu, type Motor } from "./motor.js";
+import { sonuc, sureciOldur, uykuNotu, yedekJsonTalimati, type AjanCagrisi, type AjanSonucu, type Motor } from "./motor.js";
 import type { Kasa } from "./kasa.js";
 import { KovanHatasi } from "./ortak.js";
+import { uyanikZamanlayici } from "./uyanik.js";
 import type { AnahtarKaynagi, MotorDurumu } from "./tipler.js";
 
 export interface UyumluMotorAyari {
@@ -25,12 +26,20 @@ export interface UyumluMotorAyari {
   ca_dosyasi?: string | null;         // kurumun kök sertifikası (PEM)
   arac_bicimi?: AracBicimi;
   sicaklik?: number | null;
-  en_fazla_token?: number | null;
+  en_fazla_token?: number | null;     // yanıt başına token sınırı; yazılmazsa VARSAYILAN_EN_FAZLA_TOKEN, null: sınır yok
+  istek_sure_dk?: number | null;      // tek istek en çok bu kadar sürer; yazılmazsa adım süresinin yarısı (en az 15 dk)
+  dusunme?: boolean | null;           // false: düşünen modellerde (Qwen3) düşünmeyi kapatır
   baglam_token?: number;
   en_fazla_tur?: number;
   yerel?: boolean;                    // true (varsayılan): veri kurumun dışına çıkmaz, Hepsi yerel'de kullanılabilir
   es_zamanli?: number;                // aynı anda kaç ajan çağrısı; fazlası sırada bekler (süresi sırası gelince başlar)
 }
+
+/**
+ * Yanıt başına token sınırı (düşünme dahil). F-010'da başarılı 88 yanıtın en uzunu 5.842 token'dı; bitmeyen
+ * yanıtlar 10 bin token'ı geçip 45 dakikalık adımı tek başına yiyordu.
+ */
+export const VARSAYILAN_EN_FAZLA_TOKEN = 8_192;
 
 const AJAN_BETIGI = fileURLToPath(new URL("./ajan/kovan-ajan.ts", import.meta.url));
 const TSX = pathToFileURL(createRequire(import.meta.url).resolve("tsx")).href;
@@ -122,8 +131,10 @@ export class UyumluMotor implements Motor {
       adres: a.adres.replace(/\/+$/, ""), model, anahtar,
       anahtar_basligi: a.anahtar_basligi || "Authorization", ek_basliklar: a.ek_basliklar ?? {},
       ca: a.ca_dosyasi ? fs.readFileSync(evYolu(a.ca_dosyasi), "utf8") : null,
-      arac_bicimi: a.arac_bicimi ?? "otomatik", sicaklik: a.sicaklik ?? null, en_fazla_token: a.en_fazla_token ?? null,
+      arac_bicimi: a.arac_bicimi ?? "otomatik", sicaklik: a.sicaklik ?? null,
+      en_fazla_token: a.en_fazla_token === undefined ? VARSAYILAN_EN_FAZLA_TOKEN : a.en_fazla_token,
       baglam_token: a.baglam_token ?? 32_768, en_fazla_tur: a.en_fazla_tur ?? 100,
+      istek_sure_sn: a.istek_sure_dk ? a.istek_sure_dk * 60 : null, dusunme: a.dusunme ?? null,
     };
   }
 
@@ -211,9 +222,9 @@ export class UyumluMotor implements Motor {
       let bitti = false;
       let zamanAsimi = false;
       const sure = () => (Date.now() - t0) / 1000;
-      // Alt süreç süreyi kendisi uygular; bu yalnızca takılırsa diye
-      const saat = setTimeout(() => { zamanAsimi = true; sureciOldur(p); }, (c.sure_sn + 30) * 1000);
-      const kapat = () => { clearTimeout(saat); c.surecCb?.(p, true); };
+      // Alt süreç süreyi kendisi uygular; bu yalnızca takılırsa diye. İkisi de uykuyu saymaz.
+      const saat = uyanikZamanlayici((c.sure_sn + 30) * 1000, () => { zamanAsimi = true; sureciOldur(p); });
+      const kapat = () => { saat.iptal(); c.surecCb?.(p, true); };
       p.stdout!.setEncoding("utf8").on("data", (d) => { cikti += d; });
       p.stderr!.setEncoding("utf8").on("data", (d) => { hata += d; });
       p.on("error", (e) => {
@@ -228,15 +239,15 @@ export class UyumluMotor implements Motor {
         try { v = JSON.parse(cikti); } catch { /* aşağıda */ }
         if (!v) {
           coz(sonuc({
-            sure_sn: sure(), zaman_asimi: zamanAsimi, ham: (cikti || hata).slice(-4000),
-            hata: zamanAsimi ? `Süre sınırı aşıldı (${c.sure_sn} sn); süreç durduruldu` : kod === null ? "Süreç durduruldu" : `Kovan ajanı yanıt vermedi (çıkış kodu ${kod}): ${hata.slice(-400) || "boş çıktı"}`,
+            sure_sn: sure(), zaman_asimi: zamanAsimi, ham: (cikti || hata).slice(-4000), uyku_sn: saat.saat.uykuMs() / 1000,
+            hata: zamanAsimi ? `Süre sınırı aşıldı (${c.sure_sn} sn); süreç durduruldu${uykuNotu(saat.saat.uykuMs())}` : kod === null ? "Süreç durduruldu" : `Kovan ajanı yanıt vermedi (çıkış kodu ${kod}): ${hata.slice(-400) || "boş çıktı"}`,
           }));
           return;
         }
         coz(sonuc({
           ok: Boolean(v.ok), metin: v.metin ?? "", hata: v.hata ?? null, kalici_hata: Boolean(v.kalici_hata), zaman_asimi: Boolean(v.zaman_asimi),
           girdi_token: v.girdi_token ?? 0, cikti_token: v.cikti_token ?? 0, tur_sayisi: v.tur_sayisi ?? 0, izin_retleri: v.izin_retleri ?? [],
-          sure_sn: sure(), maliyet: 0, ham: cikti.slice(-4000),
+          sure_sn: sure(), maliyet: 0, ham: cikti.slice(-4000), uyku_sn: v.uyku_sn ?? saat.saat.uykuMs() / 1000,
         }));
       });
       c.surecCb?.(p, false);

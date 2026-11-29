@@ -243,10 +243,12 @@ export async function kovanKur(kok: string, secenek: KurulumSecenekleri = {}): P
   app.post("/api/fikirler", async (req) => {
     const b = govde(req.body);
     // kaynaklar: liste ya da satır satır yollar (replatform: mevcut sistemin klasörleri; mevcut proje: ekler)
-    // proje: mevcut proje üzerinde işte projenin bu makinedeki klasörü
+    // proje: mevcut proje üzerinde işte projenin bu makinedeki klasörü; bos_proje: yalın akışta klasörsüz, sıfırdan başlangıç
     const kaynaklar = Array.isArray(b.kaynaklar) ? b.kaynaklar.map(String) : metin(b.kaynaklar).split("\n");
+    // kapsam_disi: bu fikirde baştan devreden çıkarılan onaycılar (liste ya da virgülle ayrılmış kimlikler, ör. mevzuat)
+    const kapsamDisi = Array.isArray(b.kapsam_disi) ? b.kapsam_disi.map(String) : metin(b.kapsam_disi).split(/[,\n]/);
     const fid = await ork.yeniFikir(metin(b.baslik), metin(b.metin), metin(b.profil), metin(b.motor) || cfg.motor,
-      { kaynaklar, hedef_yigin: metin(b.hedef_yigin), proje: metin(b.proje), katilim: metin(b.katilim) });
+      { kaynaklar, hedef_yigin: metin(b.hedef_yigin), proje: metin(b.proje), bos_proje: b.bos_proje === true, katilim: metin(b.katilim), kapsam_disi: kapsamDisi });
     return { id: fid };
   });
 

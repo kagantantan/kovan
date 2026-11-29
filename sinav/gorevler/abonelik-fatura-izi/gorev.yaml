@@ -1,0 +1,43 @@
+id: abonelik-fatura-izi
+baslik: Bir faturanın adım adım hesabı
+beceri: soru
+zorluk: zor
+taban: sinav/projeler/abonelik-node
+sil: [BENIOKU.md]
+sure_dk: 45
+istek: |
+  M-104 müşterisinin 2026-02 dönemi faturasını koda göre adım adım hesapla (kayıtlar veri/ altında): aktif gün sayısı,
+  plan ücreti, ek kullanıcı ücreti, depolama aşımı, ara toplam, indirim, KDV ve toplam. docs/kurallar.md ile kod
+  ayrışıyorsa kodu esas al ve hangi kuralların (K numarasıyla) ayrıştığını yaz.
+  Cevabını koda atıflarla yaz: her iddia için <dosya>:<satır> ya da <dosya>:<ilk>-<son>. Kodu çalıştırma ve
+  değiştirme; yalnızca oku. Cevabının sonuna aşağıdaki bloğu aynen bu alan adlarıyla ekle ve doldur
+  (tutarlar TL, birim yazmadan; ör. 123,45):
+  
+  ```kovan-cevap
+  aktif_gun: <sayı>
+  plan_ucreti: <tutar>
+  ek_kullanici: <tutar>
+  depolama: <tutar>
+  ara_toplam: <tutar>
+  indirim: <tutar>
+  kdv_orani: <sayı>
+  kdv: <tutar>
+  toplam: <tutar>
+  ayrisan_kurallar: <K numaraları, virgülle>
+  ```
+beklenen:
+  alanlar:
+    aktif_gun: 19
+    plan_ucreti: 168.96
+    ek_kullanici: 81.43
+    depolama: 30
+    ara_toplam: 280.39
+    indirim: 42.06
+    kdv_orani: [20, "%20", "20%"]
+    kdv: 47.67
+    toplam: 286
+    ayrisan_kurallar: ["K4, K6", "K4,K6", "K6, K4", "K6,K4", "K4 ve K6", "K6 ve K4", "K4; K6"]
+  atiflar:
+    - { dosya: src/orantilama.mjs, satir: [6, 17] }
+    - { dosya: src/kullanim.mjs, satir: [18, 21] }
+    - { dosya: src/kdv.mjs, satir: [4, 7] }

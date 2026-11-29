@@ -8,6 +8,9 @@
 //   tur: gelisim  : Ürün Sahibi gelişim önerileri çıkarır; her öneri sana "olmalı mı?" diye gelir
 //   kapi: true    : "planlama" katılımında aşamanın sonunda onay kapın açılır (karar özeti madde madde sana gelir)
 // Akış düzeyinde buyuk_birader: false -> bu akışta Büyük Birader çalışmaz (Mini'de kapalı).
+// Akış düzeyinde yalin: true -> yalın akış (proje ile çalış): onay kurulu, oylama, Büyük Birader ve ara kapı yoktur; hakem
+//   komutlar ve sistem denetimleridir. İş kartında kabul ölçütleri zorunludur, kırmızı test bulgusu beklenen/görülen
+//   biçiminde döner ve aynı hata iki tur üst üste gelirse döngü insana çıkar. Boş projeyle de başlayabilir.
 // Mevcut proje üzerinde iş (kaynak: proje):
 //   tur: kesif    : ilk aşama; ajan projeyi okur, iş önerisini (kovan-is: tür, boyut, yazma alanı) çıkarır, öneri kartı sana gelir
 //   tur: kontrol  : ajan yok; yalnızca komut koşar (baz çizgisi: projenin testleri işe başlamadan yeşil mi)
@@ -80,6 +83,7 @@ export interface Akis {
   fikir_butcesi_usd: number;
   ortak_karar: boolean;
   buyuk_birader: boolean;                // false: bu akışta Büyük Birader çalışmaz
+  yalin: boolean;                        // true: yalın akış: onay kurulu, oylama, Büyük Birader ve ara kapı yok; hakem testlerdir
   kaynak: "zorunlu" | "yok" | "proje";   // zorunlu: mevcut sistemin kodu ve dokümanlarıyla başlar; proje: mevcut proje üzerinde iş
   asamalar: Asama[];
 }
@@ -283,13 +287,20 @@ function akisOku(yol: string, kartlar: Map<string, AjanKarti>): Akis {
   for (const a of asamalar) {
     if (a.geri_donus && !idler.has(a.geri_donus)) throw new Error(`${dosya}/${a.id}: geri_donus '${a.geri_donus}' diye bir aşama yok`);
   }
+  const yalin = Boolean(veri.yalin);
+  if (yalin) {
+    if (kaynakTuru !== "proje") throw new Error(`${dosya}: yalın akış proje klasörüyle (ya da boş projeyle) başlar; kaynak: proje olmalı`);
+    const fazla = asamalar.find((a) => a.dogrulama.some((v) => v.tip === "ajan") || a.kapi || a.kosul || a.tur === "kalemler" || a.tur === "gelisim");
+    if (fazla) throw new Error(`${dosya}/${fazla.id}: yalın akışta onay kurulu, ara kapı, koşul, kalemler ve gelişim aşaması olmaz; hakem komut ve sistem denetimleridir`);
+  }
   return {
     id: path.basename(yol, ".yaml"),
     ad: String(veri.ad ?? path.basename(yol, ".yaml")),
     aciklama: String(veri.aciklama ?? "").trim(),
     fikir_butcesi_usd: Number(veri.fikir_butcesi_usd ?? 5),
-    ortak_karar: veri.ortak_karar === undefined ? true : Boolean(veri.ortak_karar),
-    buyuk_birader: veri.buyuk_birader === undefined ? true : Boolean(veri.buyuk_birader),
+    ortak_karar: yalin ? false : veri.ortak_karar === undefined ? true : Boolean(veri.ortak_karar),
+    buyuk_birader: yalin ? false : veri.buyuk_birader === undefined ? true : Boolean(veri.buyuk_birader),
+    yalin,
     kaynak: kaynakTuru as "zorunlu" | "yok" | "proje",
     asamalar,
   };
@@ -327,7 +338,7 @@ function asamaOzeti(s: Asama, kartlar: Map<string, AjanKarti>, gelistiriciler: s
 
 export function akisOzeti(a: Akis, kartlar: Map<string, AjanKarti>): AkisOzeti {
   return {
-    id: a.id, ad: a.ad, aciklama: a.aciklama, fikir_butcesi_usd: a.fikir_butcesi_usd, ortak_karar: a.ortak_karar, kaynak: a.kaynak, buyuk_birader: a.buyuk_birader,
+    id: a.id, ad: a.ad, aciklama: a.aciklama, fikir_butcesi_usd: a.fikir_butcesi_usd, ortak_karar: a.ortak_karar, kaynak: a.kaynak, buyuk_birader: a.buyuk_birader, yalin: a.yalin,
     asamalar: a.asamalar.map((s) => asamaOzeti(s, kartlar, s.tur === "kalemler" ? [] : Object.keys(s.gelistiriciler))),
   };
 }

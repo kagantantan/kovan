@@ -1,0 +1,12 @@
+id: taksit-kalan-kurus
+baslik: Kalan kuruş kayboluyor
+beceri: hata
+zorluk: kolay
+taban: ornekler/proje-ornek
+istek: |
+  100,00 TL 3 taksite bölününce taksitlerin toplamı 99,99 TL ediyor; kalan kuruş kayboluyor.
+  Düzelt: bölümden kalan kuruş son taksite eklensin, taksitlerin toplamı her zaman tutara eşit olsun.
+  Tam bölünen tutarlarda sonuç değişmesin. Geçersiz tutar ve taksit sayısı bugünkü gibi reddedilsin.
+test_komutu: npm test
+gizli_komut: node --test gizli/*.test.mjs
+yazma_alani: [src, test]

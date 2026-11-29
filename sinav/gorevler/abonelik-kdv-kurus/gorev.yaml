@@ -1,0 +1,13 @@
+id: abonelik-kdv-kurus
+baslik: Bazı faturalarda KDV 1 kuruş farklı
+beceri: hata
+zorluk: zor
+taban: sinav/projeler/abonelik-node
+istek: |
+  Muhasebe mutabakatında bazı faturaların KDV'si muhasebenin hesabından 1 kuruş farklı çıkıyor; çoğu fatura tutuyor.
+  Fark ay içinde başlayan ya da biten aboneliklerde ve indirimli faturalarda görülmüş. Örnek: Temel plan,
+  4 kullanıcı, 16 Mart 2026 başlangıç, %7 indirim; Mart faturasında KDV'yi 10,95 TL kesmişiz, muhasebe 10,94 TL
+  bekliyor. Nedenini bul ve düzelt; kurallar docs/kurallar.md içinde.
+test_komutu: npm test
+gizli_komut: node --test gizli/*.test.mjs
+yazma_alani: [src, test]

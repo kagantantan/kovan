@@ -239,11 +239,28 @@ export function envanterBelgesi(o: KaynakOzeti, giris?: string): string {
   return p.join("\n") + "\n";
 }
 
+/** Ret mesajında örnek olarak gösterilecek gerçek bir metin dosyası (atıf öneklerinden birinin altında, alfabetik ilk). */
+function ornekDosya(kodKoku: string, onekler: string[]): string | null {
+  for (const onek of onekler) {
+    const ara = (dizin: string, rel: string, derinlik: number): string | null => {
+      if (derinlik > 6 || !fs.existsSync(dizin)) return null;
+      const girdiler = fs.readdirSync(dizin, { withFileTypes: true }).filter((g) => !g.name.startsWith(".")).sort((a, b) => a.name.localeCompare(b.name));
+      for (const g of girdiler) if (g.isFile() && !ikiliMi(path.join(dizin, g.name))) return `${rel}/${g.name}`;
+      for (const g of girdiler) if (g.isDirectory()) { const alt = ara(path.join(dizin, g.name), `${rel}/${g.name}`, derinlik + 1); if (alt) return alt; }
+      return null;
+    };
+    const bulunan = ara(path.join(kodKoku, onek), onek, 0);
+    if (bulunan) return bulunan;
+  }
+  return null;
+}
+
 /** Kaynak atıfları: "kaynak/<yol>:<satır>" ya da "kaynak/<yol>:<ilk>-<son>". onekler: atıf verilebilen üst klasörler (mevcut projede proje/ de). */
 export function atiflariDenetle(belge: string, kodKoku: string, onekler: string[] = [KAYNAK_KLASORU]): { gecerli: number; hatalar: string[] } {
   const hatalar: string[] = [];
   const satirSayilari = new Map<string, number | null>();
   let gecerli = 0;
+  let yok = 0;
   const desen = new RegExp(`(?<![\\w/])((?:${onekler.join("|")})/[^\\s\`'"()\\[\\]<>|,;]+?):(\\d+)(?:-(\\d+))?(?!\\d)`, "g");
   const gorulen = new Set<string>();
   for (const m of belge.matchAll(desen)) {
@@ -255,6 +272,7 @@ export function atiflariDenetle(belge: string, kodKoku: string, onekler: string[
     const tam = path.resolve(kodKoku, rel);
     if (!onekler.some((o) => tam.startsWith(path.resolve(kodKoku, o) + path.sep)) || !fs.existsSync(tam) || !fs.statSync(tam).isFile()) {
       hatalar.push(`${atif}: böyle bir dosya yok`);
+      yok++;
       continue;
     }
     if (!satirSayilari.has(rel)) satirSayilari.set(rel, ikiliMi(tam) ? null : satirSay(tam));
@@ -263,6 +281,14 @@ export function atiflariDenetle(belge: string, kodKoku: string, onekler: string[
     if (ilk < 1 || son < ilk || son > n) { hatalar.push(`${atif}: dosya ${n} satır; bu satırlar yok`); continue; }
     gecerli++;
   }
-  if (!gecerli && !hatalar.length) hatalar.push(`Belgede hiç kod atfı yok. Her kuralı \`${onekler[0]}/<dosya>:<satır>\` biçiminde koda bağla.`);
+  // Örnekli yol gösterme: küçük model "atıf yok" ve "dosya yok" mesajlarını örneksiz düzeltemedi
+  const gercek = ornekDosya(kodKoku, onekler);
+  const ornek = gercek ? ` Örnek: \`${gercek}:1\` (bu dosyanın 1. satırı).` : "";
+  if (!gecerli && !hatalar.length) {
+    hatalar.push(`Belgede hiç kod atfı yok. Her kuralı \`${onekler[0]}/<dosya>:<satır>\` biçiminde koda bağla.${ornek} ` +
+      "Dosyaları Glob ile bul, satırı Read ile okuyarak ver; envanterdeki \"Dosyalar\" listesindeki yolları aynen kullan.");
+  } else if (yok) {
+    hatalar.push(`Var olmayan dosyaya atıf verme: yolu tahmin etme, Glob ile bul ya da envanterdeki "Dosyalar" listesinden aynen al.${ornek}`);
+  }
   return { gecerli, hatalar };
 }

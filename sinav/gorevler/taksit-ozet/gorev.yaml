@@ -1,0 +1,13 @@
+id: taksit-ozet
+baslik: Taksit özeti
+beceri: ozellik
+zorluk: kolay
+taban: ornekler/proje-ornek
+istek: |
+  Taksit planının kısa özetini veren bir fonksiyon ekle: src/ozet.mjs dosyasında
+  taksitOzeti(toplamKurus, adet). Dönen nesne: { adet, taksit, sonTaksit, toplam }.
+  taksit ilk taksitin tutarı, sonTaksit son taksitin tutarı, toplam taksitlerin toplamıdır (kuruş).
+  Hesap için mevcut taksitPlani kullanılsın; geçersiz girdide onun fırlattığı RangeError aynen çıksın.
+test_komutu: npm test
+gizli_komut: node --test gizli/*.test.mjs
+yazma_alani: [src, test]

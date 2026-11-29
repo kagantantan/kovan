@@ -129,6 +129,10 @@ function motorDogrula(ad: string, m: Record<string, unknown>, kaynak: string): M
     const bicim = m.arac_bicimi ?? "otomatik";
     if (!["otomatik", "openai", "metin"].includes(String(bicim))) throw new Error(`${kaynak}: motorlar.${ad}.arac_bicimi otomatik, openai ya da metin olmalı`);
     const sayi = (k: string) => (m[k] === undefined || m[k] === null ? undefined : Number(m[k]));
+    for (const k of ["en_fazla_token", "istek_sure_dk"]) {
+      if (m[k] !== undefined && m[k] !== null && !(Number(m[k]) >= 0)) throw new Error(`${kaynak}: motorlar.${ad}.${k} bir sayı olmalı (0: sınır yok)`);
+    }
+    if (m.dusunme !== undefined && m.dusunme !== null && typeof m.dusunme !== "boolean") throw new Error(`${kaynak}: motorlar.${ad}.dusunme true ya da false olmalı`);
     return {
       tur: "openai", adres: String(m.adres), model: String(m.model),
       anahtar_degiskeni: m.anahtar_degiskeni ? String(m.anahtar_degiskeni) : null,
@@ -137,7 +141,11 @@ function motorDogrula(ad: string, m: Record<string, unknown>, kaynak: string): M
       ek_basliklar: Object.fromEntries(Object.entries((m.ek_basliklar as Record<string, unknown>) ?? {}).map(([k, v]) => [k, String(v)])),
       ca_dosyasi: m.ca_dosyasi ? evYolu(String(m.ca_dosyasi)) : null,
       arac_bicimi: bicim as UyumluMotorAyari["arac_bicimi"],
-      sicaklik: sayi("sicaklik") ?? null, en_fazla_token: sayi("en_fazla_token") ?? null,
+      sicaklik: sayi("sicaklik") ?? null,
+      // Yazılmazsa motorun varsayılan sınırı (8192); 0 ya da null: sınır yok
+      ...("en_fazla_token" in m ? { en_fazla_token: Number(m.en_fazla_token) > 0 ? Number(m.en_fazla_token) : null } : {}),
+      istek_sure_dk: Number(m.istek_sure_dk) > 0 ? Number(m.istek_sure_dk) : null,
+      dusunme: typeof m.dusunme === "boolean" ? m.dusunme : null,
       baglam_token: sayi("baglam_token") ?? 32_768, en_fazla_tur: sayi("en_fazla_tur") ?? 100,
       yerel: m.yerel !== false,
       // Yerel sunucu (Ollama, LM Studio) çoğunlukla tek istek işler; kurum sunucusu (vLLM) paraleli kaldırır

@@ -11,7 +11,7 @@ function durumCumlesi(f: FikirOzeti): string {
     case "bekliyor":
       switch (f.bekleme_sebebi) {
         case "ajan_sorusu": return `${f.asama_ad} aşamasında soru var`;
-        case "tur_siniri": return `${f.asama_ad}: onay alınamadı`;
+        case "tur_siniri": return `${f.asama_ad}: ${(f.bekleme_basligi ?? "Onay kurulu ikna olmadı").toLocaleLowerCase("tr")}`;
         case "hata": return `${f.asama_ad}: bir adım tamamlanamadı`;
         case "butce": return "Bütçe doldu";
         case "kesildi": return `${f.asama_ad}: yarıda kaldı`;

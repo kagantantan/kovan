@@ -110,22 +110,26 @@ export function FikirSayfasi({ id, durum, ajanAdlari, onDegisti }: Props) {
               </select>
             )}
           </dd></div>
-          <div className="olcu" title={KATILIM_ACIKLAMA[f.katilim ?? "sonda"]}><dt>Onay kapıları</dt><dd>
+          {veri.yalin ? <div className="olcu" title={veri.is?.tur === "soru" ? "İş bir soru: kod ve test değişmez; tek kapı cevabın kabulüdür." : "Bu akışta iki kapı var: iş kartının onayı ve sondaki kabul."}><dt>Kapılar</dt><dd>{veri.is?.tur === "soru" ? "Cevabın kabulü" : "İş kartı ve kabul"}</dd></div>
+          : <div className="olcu" title={KATILIM_ACIKLAMA[f.katilim ?? "sonda"]}><dt>Onay kapıları</dt><dd>
             <select className="olcu-secim" value={f.katilim ?? "sonda"} aria-label="Onay kapıları" title="Sonraki aşama sonlarından itibaren geçerli"
               onChange={(e) => eylem(() => api.katilimDegistir(id, e.target.value as Katilim))}>
               {Object.entries(KATILIM_ADI).map(([k, ad]) => <option key={k} value={k}>{ad}</option>)}
             </select>
-          </dd></div>
+          </dd></div>}
           {f.proje && (
-            <div className="olcu" title={`Çalışma kopyası; asıl klasöre dokunulmaz: ${f.proje.yol}`}>
+            <div className="olcu" title={f.proje.bos ? "Boş projeyle başlandı; iş sıfırdan yazılıyor, sonuç yama dosyası." : `Çalışma kopyası; asıl klasöre dokunulmaz: ${f.proje.yol}`}>
               <dt>Proje</dt>
-              <dd>{f.proje.dosya_sayisi.toLocaleString("tr-TR")} dosya<span className="olcu-ek">, {f.proje.satir.toLocaleString("tr-TR")} satır</span></dd>
+              {f.proje.bos ? <dd>Boş proje</dd>
+                : <dd>{f.proje.dosya_sayisi.toLocaleString("tr-TR")} dosya<span className="olcu-ek">, {f.proje.satir.toLocaleString("tr-TR")} satır</span></dd>}
             </div>
           )}
           {veri.is && (
-            <div className="olcu" title={`${veri.is.gerekce} Test komutu: ${veri.is.test_komutu}`}>
+            <div className="olcu" title={veri.is.tur === "soru" ? veri.is.gerekce : `${veri.is.gerekce} Test komutu: ${veri.is.test_komutu}`}>
               <dt>İş</dt>
-              <dd>{IS_TURU[veri.is.tur]}<span className="olcu-ek">, {IS_BOYUTU[veri.is.boyut]}, {Object.keys(veri.is.taraflar).map((t) => t.toUpperCase()).join(" + ")}</span></dd>
+              <dd>{IS_TURU[veri.is.tur]}{veri.is.tur === "soru"
+                ? <span className="olcu-ek">, kod ve test değişmez</span>
+                : <span className="olcu-ek">, {veri.yalin ? `${veri.is.kabul?.length ?? 0} kabul ölçütü` : IS_BOYUTU[veri.is.boyut]}, {Object.keys(veri.is.taraflar).map((t) => t.toUpperCase()).join(" + ")}</span>}</dd>
             </div>
           )}
           {veri.yama && (

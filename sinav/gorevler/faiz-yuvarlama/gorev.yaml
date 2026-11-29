@@ -1,0 +1,13 @@
+id: faiz-yuvarlama
+baslik: Günlük faiz bir kuruş eksik çıkıyor
+beceri: hata
+zorluk: orta
+taban: sinav/projeler/faiz-java
+istek: |
+  2.500,50 TL bakiye ve yüzde 48 yıllık oranla günlük faiz 3,29 TL olmalı; sistem 3,28 hesaplıyor.
+  Günlük faiz 2 haneye yarım yukarı (HALF_UP) yuvarlanmalı: üçüncü hane 5 ya da büyükse yukarı.
+  Sıfır ve negatif bakiyede faiz 0,00 kalsın. Proje bağımlılıksız; testler sh test.sh ile koşar.
+test_komutu: sh test.sh
+gizli_komut: sh gizli/test.sh
+yazma_alani: [src]
+gerekenler: [javac, java]

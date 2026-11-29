@@ -1,0 +1,100 @@
+ad: Proje ile çalış
+aciklama: >
+  Projeni (ya da boş bir projeyi) ve isteğini verirsin. Ajan projeyi okur ve işi tek sayfalık iş kartına
+  çevirir: kabul ölçütleri, dokunulacak alan, test komutu. Kartı sen onaylarsın. Sonra kabul testi yazılır
+  ve kilitlenir; kod, testler geçene kadar yazılır. Onay kurulu, oylama ve Büyük Birader yok: hakem
+  testlerdir. Projene dokunulmaz; sonuç yama dosyası ve kanıt paketidir.
+fikir_butcesi_usd: 6
+kaynak: proje              # projenin klasörüyle ya da boş projeyle başlar (kod/proje/, çalışma kopyası)
+yalin: true                # onay kurulu, oylama, Büyük Birader ve ara kapı yok; iki kapı var: iş kartı ve kabul
+
+# Yer tutucular onaylanan iş kartından dolar: {test_komutu}, {yazma_alani}, {test_alani}, {kabul}.
+# Kırmızı testte yazılımcıya beklenen/görülen biçiminde kısa bir bulgu döner; aynı hata iki tur üst üste gelirse
+# döngü tur sınırını beklemeden sana çıkar. Yazılımcı kilitli testin hatalı olduğunu bildirdiyse o durakta
+# "Kabul testine geri gönder" seçeneği de gelir.
+# İstek bir soruysa (tur: soru) iş kartı, test ve kod aşamaları koşmaz: atıflı cevap doğrudan kabul kapısına gelir.
+
+asamalar:
+  - id: kesif
+    ad: İş kartı
+    tur: kesif                # belge sistem denetiminden geçince iş kartı sana gelir: tür, kabul ölçütleri, test komutu, yazma alanı
+    ajan: mevcut-sistem-analisti
+    is_kurali_sana: true      # iş kuralı soruları doğrudan sana gelir
+    calisma_dizini: kod
+    salt_okunur: true
+    gorev: >
+      İsteği oku ve işi iş kartına çevir. Mevcut projede işin geçtiği yeri proje/<dosya>:<satır> atıflarıyla
+      göster (ekler için kaynak/<dosya>:<satır>); hatada kök nedeni yaz. Bütün projeyi anlatma: yalnızca bu
+      işe değen yerleri yaz, belge bir sayfayı geçmesin. İstekte belirsiz kalan bir iş kuralı varsa belgeyi
+      yazmadan önce sorularını toplu sor. Belgenin sonuna kovan-is bloğunu ekle: tur, gerekce, kabul (işin
+      bittiğini gösteren, her biri test edilebilir tek cümlelik ölçütler; istekte olmayan bir şey ekleme),
+      taraflar (tek taraf: yazma_alani ve yeni testlerin yazılacağı test_alani). Boş projede atıf gerekmez;
+      yazma alanı projenin tamamı (proje) olabilir. İstek yalnızca bir soruysa (kod ya da test değişikliği
+      istemiyorsa) iş kartı yazma: cevabı belgede atıflarıyla ver, istekte cevap için bir biçim istendiyse ona
+      uy ve kovan-is bloğuna yalnızca tur: soru ile gerekce yaz (kabul ve taraflar yazılmaz).
+    girdiler: [fikir, proje-envanteri, kaynak-envanteri]
+    cikti: kesif
+    dogrulama:
+      - ad: Kod atıfları
+        atif: true               # her atıf gerçek bir dosya ve satıra gitmeli; uydurma atıf geri döner
+    en_fazla_tur: 3
+
+  - id: baz-cizgisi
+    ad: Baz çizgisi
+    tur: kontrol              # ajan yok: projenin testleri işe başlamadan yeşil mi (boş projede atlanır)
+    dogrulama:
+      - ad: Projenin testleri
+        komut: "{test_komutu}"
+        dizin: proje
+        sure_dk: 20
+
+  - id: kiran-test
+    ad: Kabul testi
+    ajan: test-otomasyon
+    calisma_dizini: kod
+    gorev: >
+      İş kartındaki kabul ölçütlerinin her birini projenin kendi test çatısıyla teste çevir (boş projede dilin
+      kendi test koşucusuyla). Testler bugünkü kodda doğru sebeple BAŞARISIZ, iş yapılınca başarılı olmalı.
+      Yalnızca test alanına yaz; uygulama kodunu değiştirme. Mevcut bir test yanlış davranışı doğruluyorsa
+      özetinde belirt. Özetinde hangi ölçütü hangi testin sınadığını yaz. Beklenen değerleri iş kartındaki
+      örneklerden al. Ölçütte olmayan bir sayısal örnek eklemek zorundaysan hesabı yorum satırına adım adım
+      yaz ve sonucu ikinci kez denetle; yanlış bir beklenti kilitlenir ve işi durdurur. Bugünkü kodda da geçecek
+      (korunan davranışı sınayan) bir test eklediysen özetinde adını ver.
+    girdiler: [fikir, kesif, kaynak-envanteri]
+    cikti: kiran-test
+    yazabilir: ["{test_alani}"]
+    kilitle: ["{test_alani}"]
+    dogrulama:
+      - ad: Önce kırmızı
+        komut: "{test_komutu}"
+        dizin: proje
+        beklenen: kirmizi           # test bugünkü kodda başarısız olmalı; yeşilse isteneni yakalamıyor
+        sure_dk: 20
+    en_fazla_tur: 3
+
+  - id: duzeltme
+    ad: Kod
+    ajan: "{gelistirici}"         # işin tarafına göre: be -> be-yazilimci, fe -> fe-yazilimci
+    gelistiriciler:
+      be-yazilimci: { taraf: be }
+      fe-yazilimci: { taraf: fe }
+    calisma_dizini: kod
+    gorev: >
+      İş kartındaki işi yap: kilitli kabul testlerini ve projenin mevcut testlerini geçen en küçük değişiklik.
+      Projenin yapısına ve stiline uy; ilgisiz kodu yeniden yazma ya da biçimlendirme. Kabul ölçütlerinin
+      dışına çıkma. Kilitli testleri değiştirme.
+    girdiler: [fikir, kesif, kiran-test]
+    cikti: duzeltme-notu
+    yazabilir: ["{yazma_alani}"]
+    dogrulama:
+      - ad: Bütün testler
+        komut: "{test_komutu}"
+        dizin: proje
+        sure_dk: 20
+    en_fazla_tur: 3
+
+  - id: kabul
+    ad: Kabul
+    tur: insan
+    soru: Yama ve kanıt paketi hazır. Yamayı (cikti/degisiklik.patch) ve değişiklik notunu incele; kabul et ya da notunla geri gönder.
+    geri_donus: duzeltme

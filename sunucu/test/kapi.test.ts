@@ -318,18 +318,66 @@ describe("Aşama sonu kapısı", () => {
     expect(varMi(k, fid, "kod/adr")).toBe(false);
   });
 
-  it("karar özeti eksikse onay kuruluna gitmeden yazara döner", async () => {
+  it("karar özeti eksikse önce kısa ek çağrı; ek çağrı da yazamazsa onay kuruluna gitmeden yazara döner", async () => {
     let n = 0;
-    const { k } = await kur({ katilim: "planlama" }, (c) => (c.rol === "urun-sahibi" && c.gorev_turu === "uret" && ++n === 1 ? { metin: "# Kapsam\nBitki ekle, sulama günü göster." } : null));
+    const { k } = await kur({ katilim: "planlama" }, (c) => {
+      if (c.rol === "urun-sahibi" && c.gorev_turu === "ozet") return { metin: "Özet yazamadım." };
+      return c.rol === "urun-sahibi" && c.gorev_turu === "uret" && ++n === 1 ? { metin: "# Kapsam\nBitki ekle, sulama günü göster." } : null;
+    });
     const fid = await k.ork.yeniFikir("", FIKIR, "kapili", "deneme");
     await bekle(k, fid, kapida("brif"));
     const ozet = k.depo.adimlar(fid).filter((s) => s.ajan_ad === "Karar özeti");
     expect(ozet).toHaveLength(1);
     expect(ozet[0]).toMatchObject({ durum: "kirmizi" });
     expect(ozet[0].ozet).toContain("kovan-ozet bloğu yok");
-    expect(adimlari(k, fid, "brif", "uret")).toHaveLength(2);
+    const uretim = adimlari(k, fid, "brif", "uret");
+    expect(uretim.map((s) => [s.tur, s.durum])).toEqual([[1, "tamam"], [1, "hata"], [2, "tamam"]]);   // ek çağrı turda bir kez
+    expect(uretim[1].ozet).toBe("Karar özeti (ek çağrı): yanıtta kovan-ozet bloğu yok");
     expect(adimlari(k, fid, "brif", "inceleme")).toHaveLength(1);                 // ilk tur kurula gitmedi
-    expect(istemi(k, fid, adimlari(k, fid, "brif", "uret")[1].id)).toContain("### Karar özeti: GEÇERSİZ");
+    expect(istemi(k, fid, uretim[2].id)).toContain("### Karar özeti: GEÇERSİZ");
+  });
+
+  it("karar özeti eksikse kısa ek çağrı bloğu yazar; aşama yeni tura girmeden kurula gider", async () => {
+    const ozetCagrilari: AjanCagrisi[] = [];
+    const { k } = await kur({ katilim: "planlama" }, (c) => {
+      if (c.rol !== "urun-sahibi") return null;
+      if (c.gorev_turu === "ozet") {
+        ozetCagrilari.push(c);
+        // Küçük modeller bloğu ```yaml ile yazabilir; kabul edilir
+        return { metin: "İşte özet:\n```yaml\nkararlar:\n  - baslik: Tek kullanıcı\n    karar: Giriş ekranı yok.\n    neden: Fikirde tek kişi var.\n    tur: varsayim\n```" };
+      }
+      return c.gorev_turu === "uret" ? { metin: "# Kapsam\nBitki ekle, sulama günü göster." } : null;
+    });
+    const fid = await k.ork.yeniFikir("", FIKIR, "kapili", "deneme");
+    const f = await bekle(k, fid, kapida("brif"));
+
+    const uretim = adimlari(k, fid, "brif", "uret");
+    expect(uretim.map((s) => [s.tur, s.durum])).toEqual([[1, "tamam"], [1, "tamam"]]);
+    expect(uretim[1].ozet).toBe("Karar özeti (ek çağrı) · 1 madde: Tek kullanıcı");
+    expect(k.depo.adimlar(fid).some((s) => s.ajan_ad === "Karar özeti")).toBe(false);   // geçti; sessiz denetim
+    expect(ozetCagrilari).toHaveLength(1);
+    expect(ozetCagrilari[0]).toMatchObject({ araclar: [], izinli: [] });                   // araçsız: dosyaya dokunamaz
+    expect(ozetCagrilari[0].istem).toContain("## Çıktın\n# Kapsam\nBitki ekle, sulama günü göster.");
+    expect(ozetCagrilari[0].sistem).toContain("# Karar özeti (kovan-ozet)");
+    expect(dosya(k, fid, "belgeler/brif.md")).toBe("# Kapsam\nBitki ekle, sulama günü göster.\n\n```kovan-ozet\nkararlar:\n  - baslik: Tek kullanıcı\n" +
+      "    karar: Giriş ekranı yok.\n    neden: Fikirde tek kişi var.\n    tur: varsayim\n```\n");
+    expect(f.bekleme!.sorular!.map((s) => s.baslik)).toContain("Tek kullanıcı");           // kapıda özetin maddesi sorulur
+  });
+
+  it("bozuk özet bloğu ek çağrıda hatalarıyla birlikte istenir ve yenisiyle değiştirilir", async () => {
+    const ozetCagrilari: AjanCagrisi[] = [];
+    const { k } = await kur({ katilim: "planlama" }, (c) => {
+      if (c.rol !== "urun-sahibi") return null;
+      if (c.gorev_turu === "ozet") { ozetCagrilari.push(c); return null; }   // deneme motorunun geçerli bloğu
+      return c.gorev_turu === "uret" ? { metin: "# Kapsam\nBitki ekle.\n\n```kovan-ozet\nkararlar:\n  - baslik: Tek kullanıcı\n    karar: Giriş yok.\n```" } : null;
+    });
+    const fid = await k.ork.yeniFikir("", FIKIR, "kapili", "deneme");
+    await bekle(k, fid, kapida("brif"));
+    expect(ozetCagrilari[0].istem).toContain("karar özeti bloğu geçersiz:\n- Tek kullanıcı: neden boş");
+    const belge = dosya(k, fid, "belgeler/brif.md");
+    expect(belge.match(/```kovan-ozet/g)).toHaveLength(1);
+    expect(belge).not.toContain("karar: Giriş yok.");
+    expect(belge).toMatch(/^# Kapsam\nBitki ekle\.\n\n```kovan-ozet\nkararlar:\n  - baslik: brif ana kararı/);
   });
 
   it("sonda: kapı yok. her_asama: kod aşamasında da kapı açılır ve kilit onayı bekler", async () => {

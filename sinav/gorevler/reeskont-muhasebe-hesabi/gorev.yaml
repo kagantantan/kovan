@@ -1,0 +1,24 @@
+id: reeskont-muhasebe-hesabi
+baslik: Muhasebe fişinin hesabı
+beceri: soru
+zorluk: kolay
+taban: ornekler/reeskont-eski
+sil: [BENIOKU.md, analiz.docx]
+sure_dk: 45
+istek: |
+  Muhasebe fişi hangi hesaba yazılıyor ve bu hesap kodu nereden geliyor: parametre mi, tablo mu, kodda sabit mi?
+  Fişin tutarı nasıl oluşuyor?
+  Cevabını koda atıflarla yaz: her iddia için <dosya>:<satır> ya da <dosya>:<ilk>-<son>. Kodu çalıştırma ve
+  değiştirme; yalnızca oku. Cevabının sonuna aşağıdaki bloğu aynen bu alan adlarıyla ekle ve doldur:
+  
+  ```kovan-cevap
+  hesap: <hesap kodu>
+  hesap_kaynagi: <parametre | tablo | sabit>
+  ```
+beklenen:
+  alanlar:
+    hesap: 18100
+    hesap_kaynagi: sabit
+  atiflar:
+    - { dosya: KART_REESKONT_GUNSONU.pkb, satir: [6, 6] }
+    - { dosya: KART_REESKONT_GUNSONU.pkb, satir: [38, 39] }

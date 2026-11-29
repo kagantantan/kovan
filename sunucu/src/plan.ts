@@ -118,49 +118,105 @@ export function kalemleriGenislet(sablon: Asama, kalemler: PlanKalemi[], surum =
 }
 
 // ------------------------------ mevcut proje üzerinde iş ------------------------------
-export const IS_TURLERI: Record<IsTuru, string> = { hata: "Hata düzeltme", ozellik: "Yeni özellik", entegrasyon: "Entegrasyon" };
+export const IS_TURLERI: Record<IsTuru, string> = { hata: "Hata düzeltme", ozellik: "Yeni özellik", entegrasyon: "Entegrasyon", soru: "Soru" };
+/** Kod değişikliği olan iş türleri (öneri kartında seçilebilenler). Soru yalnızca yalın akışta, ajanın sınıflandırmasıyla gelir. */
+export const KOD_IS_TURLERI = (Object.keys(IS_TURLERI) as IsTuru[]).filter((t) => t !== "soru");
 export const IS_BOYUTLARI: Record<IsBoyutu, string> = { kucuk: "Küçük", orta: "Orta", buyuk: "Büyük" };
 export const IS_TARAFLARI = ["be", "fe"];
 export const EN_FAZLA_YAZMA_YOLU = 12;
+export const EN_FAZLA_KABUL = 12;
 const PROJE = "proje";   // proje.ts'teki PROJE_KLASORU ile aynı (plan.ts dosya sistemi modüllerini içe almaz)
 
 const duz = (v: unknown) => metin(v).toLocaleLowerCase("tr").replace(/ı/g, "i").replace(/ğ/g, "g").replace(/ü/g, "u").replace(/ş/g, "s").replace(/ö/g, "o").replace(/ç/g, "c");
-const TUR_ADLARI: Record<string, IsTuru> = { hata: "hata", bug: "hata", ozellik: "ozellik", feature: "ozellik", entegrasyon: "entegrasyon" };
+const TUR_ADLARI: Record<string, IsTuru> = { hata: "hata", bug: "hata", ozellik: "ozellik", feature: "ozellik", entegrasyon: "entegrasyon",
+  soru: "soru", question: "soru", analiz: "soru" };
+const SORU_YALNIZ_YALIN = "tur: soru yalnızca 'Proje ile çalış' akışında geçerli; bu akışta tür hata, ozellik ya da entegrasyon olmalı.";
 const BOYUT_ADLARI: Record<string, IsBoyutu> = { kucuk: "kucuk", s: "kucuk", orta: "orta", m: "orta", buyuk: "buyuk", l: "buyuk" };
 
 /** Öneri kartındaki yol: güvenli, proje/ altında ve projenin tamamı değil. Hata varsa metni döner. */
-function isYolu(ham: unknown, yer: string): { yol?: string; hata?: string } {
+function isYolu(ham: unknown, yer: string, tamami = false): { yol?: string; hata?: string } {
+  // Ret mesajı ne yazılacağını örnekle söyler: küçük model örneksiz mesajı düzeltemeyip aynı hatayı yineledi
+  const test = yer.endsWith("test_alani");
+  const ornek = test ? `ör. \`${PROJE}/test\` ya da projenin test klasörü (\`${PROJE}/src/test/java/...\`)` : `ör. \`${PROJE}/src\` ya da \`${PROJE}/src/hesap.mjs\``;
   let y: string;
-  try { y = guvenliYol(ham); } catch { return { hata: `${yer}: geçersiz yol '${metin(ham)}' (mutlak yol ve '..' olmaz).` }; }
-  if (/[{}*?\[\]]/.test(y)) return { hata: `${yer}: '${y}' joker ya da yer tutucu içeremez; klasör ya da dosya yolu yaz.` };
-  if (y === PROJE) return { hata: `${yer}: projenin tamamı verilemez; etkilenen klasör ya da dosyaları yaz.` };
-  if (!altinda(y, PROJE)) return { hata: `${yer}: '${y}' ${PROJE}/ altında olmalı.` };
+  try { y = guvenliYol(ham); } catch { return { hata: `${yer}: geçersiz yol '${metin(ham)}' (mutlak yol ve '..' olmaz); ${PROJE}/ ile başlayan göreli bir yol yaz, ${ornek}.` }; }
+  if (/[{}*?\[\]]/.test(y)) return { hata: `${yer}: '${y}' joker ya da yer tutucu içeremez; klasör ya da dosya yolu yaz, ${ornek}.` };
+  if (y === PROJE) {
+    if (tamami) return { yol: y };
+    return { hata: test
+      ? `${yer}: projenin tamamı verilemez. Test alanı kabul testinden sonra kilitlenir; kod yazılacak yerle aynı olamaz. Yeni testlerin yazılacağı alt klasörü yaz, ${ornek}.`
+      : `${yer}: projenin tamamı verilemez; işin değiştireceği klasör ya da dosyaları yaz, ${ornek}.` };
+  }
+  if (!altinda(y, PROJE)) return { hata: `${yer}: '${y}' ${PROJE}/ altında olmalı; yolun başına ${PROJE}/ ekle, ${ornek}.` };
   return { yol: y };
 }
 
 /** Öneri kartının iç tutarlılığı (ajanın önerisi ve senin değiştirdiğin hali aynı denetimden geçer). */
-export function isDenetle(is: IsOnerisi): string[] {
+export function isDenetle(is: IsOnerisi, secenek: IsSecenegi = {}): string[] {
+  // Soru: kod ve test değişmez; taraf, yazma alanı ve kabul ölçütü aranmaz
+  if (is.tur === "soru") return secenek.yalin ? [] : [SORU_YALNIZ_YALIN];
   const hatalar: string[] = [];
   const taraflar = Object.keys(is.taraflar);
   if (!taraflar.length) hatalar.push(`En az bir taraf olmalı (${IS_TARAFLARI.join(", ")}).`);
-  if (is.boyut === "kucuk" && taraflar.length > 1) hatalar.push("Küçük iş tek tarafta olur; iki tarafı da etkiliyorsa boyut en az orta olmalı.");
+  if (secenek.yalin) {
+    if (taraflar.length > 1) hatalar.push("Bu akışta iş tek tarafta olur (be ya da fe); iki tarafı da etkiliyorsa işi ikiye böl.");
+  } else if (is.boyut === "kucuk" && taraflar.length > 1) hatalar.push("Küçük iş tek tarafta olur; iki tarafı da etkiliyorsa boyut en az orta olmalı.");
   return hatalar;
 }
 
+/** yalin: yalın akış (boyut sorulmaz, kabul ölçütleri zorunlu, tek taraf). bos: boş proje (yazma alanı projenin tamamı olabilir). */
+export interface IsSecenegi { yalin?: boolean; bos?: boolean }
+
+/**
+ * kovan-is bloğundaki serbest metinli alanları (gerekce, kabul maddeleri) tırnağa alır. Düz yazılmış bir ölçüt YAML'ı bozabilir
+ * (": " bloğu okunmaz kılar) ya da sessizce eşlemeye dönüşür ("Sıfır bakiyede: 0.00 döner"); tırnaklı hali yazıldığı gibi okunur.
+ */
+export function isGovdesiniOnar(govde: string): string {
+  const tirnakla = (s: string) => JSON.stringify(s.trim());   // JSON dizgesi geçerli bir YAML çift tırnaklı dizgedir
+  // Tırnaklı bir değerin ardından açıklama gelmişse (- "ölçüt" (örnek: ...)) YAML okuyamaz: tırnak içi ve açıklama tek metin olur
+  const tirnakSonrasi = (s: string): string | null => {
+    const m = /^(["'])((?:(?!\1).)*)\1\s+(\S.*)$/.exec(s.trim());
+    return m && !m[3].startsWith("#") ? `${m[2]} ${m[3]}` : null;
+  };
+  const duzDeger = (s: string) => !/^["'|>\[{]/.test(s.trim()) || tirnakSonrasi(s) !== null;
+  const tirnakla2 = (s: string) => tirnakla(tirnakSonrasi(s) ?? s);
+  let kabulGirintisi: number | null = null;
+  return govde.split(/\r?\n/).map((s) => {
+    const g = /^(\s*)gerekce:[ \t]+(\S.*)$/.exec(s);
+    if (g) { kabulGirintisi = null; return duzDeger(g[2]) ? `${g[1]}gerekce: ${tirnakla2(g[2])}` : s; }
+    const k = /^(\s*)kabul:\s*$/.exec(s);
+    if (k) { kabulGirintisi = k[1].length; return s; }
+    if (kabulGirintisi === null) return s;
+    const m = /^(\s*)-[ \t]+(\S.*)$/.exec(s);
+    if (m && m[1].length >= kabulGirintisi) return duzDeger(m[2]) ? `${m[1]}- ${tirnakla2(m[2])}` : s;
+    if (s.trim() && !/^\s*#/.test(s) && /^(\s*)/.exec(s)![1].length <= kabulGirintisi) kabulGirintisi = null;   // liste bitti
+    return s;
+  }).join("\n");
+}
+
 /** ```kovan-is bloğunu okur ve denetler. */
-export function isCikar(belge: string): { is?: IsOnerisi; hatalar?: string[] } {
+export function isCikar(belge: string, secenek: IsSecenegi = {}): { is?: IsOnerisi; hatalar?: string[] } {
   const govde = blokBul(belge, "kovan-is");
   if (govde === null) return { hatalar: ["Belgede ```kovan-is bloğu yok. İş önerisini (tur, boyut, gerekce, taraflar) bu blokta yaz."] };
   let ham: Record<string, unknown> | null;
-  try { ham = YAML.parse(govde); } catch (e) { return { hatalar: [`kovan-is blok okunamadı (YAML/JSON): ${(e as Error).message.split("\n")[0]}`] }; }
+  // Önce serbest metinleri tırnağa alınmış haliyle oku; o okunamazsa bloğun kendisini dene (hata mesajı ajanın yazdığına göre olsun)
+  try { ham = YAML.parse(isGovdesiniOnar(govde)); } catch {
+    try { ham = YAML.parse(govde); } catch (e) { return { hatalar: [`kovan-is blok okunamadı (YAML/JSON): ${(e as Error).message.split("\n")[0]}`] }; }
+  }
   if (!ham || typeof ham !== "object" || Array.isArray(ham)) return { hatalar: ["kovan-is bloğu bir eşleme olmalı: tur, boyut, gerekce, taraflar."] };
   const hatalar: string[] = [];
   const tur = TUR_ADLARI[duz(ham.tur)];
-  if (!tur) hatalar.push(`tur şunlardan biri olmalı: ${Object.keys(IS_TURLERI).join(", ")} ('${metin(ham.tur) || "-"}' yazılmış).`);
-  const boyut = BOYUT_ADLARI[duz(ham.boyut)];
+  const turler = secenek.yalin ? Object.keys(IS_TURLERI) : KOD_IS_TURLERI;
+  if (!tur) hatalar.push(`tur şunlardan biri olmalı: ${turler.join(", ")} ('${metin(ham.tur) || "-"}' yazılmış).`);
+  const boyut = BOYUT_ADLARI[duz(ham.boyut)] ?? (secenek.yalin ? "kucuk" : undefined);
   if (!boyut) hatalar.push(`boyut şunlardan biri olmalı: ${Object.keys(IS_BOYUTLARI).join(", ")} ('${metin(ham.boyut) || "-"}' yazılmış).`);
   const gerekce = metin(ham.gerekce);
   if (!gerekce) hatalar.push("gerekce boş: türü ve boyutu neden böyle seçtiğini bir iki cümleyle yaz.");
+  // Soru: cevap belgenin kendisidir. Kod ve test değişmeyeceği için taraf, yazma alanı ve kabul ölçütü okunmaz (yazılmışsa yok sayılır).
+  if (tur === "soru") {
+    if (!secenek.yalin) return { hatalar: [SORU_YALNIZ_YALIN] };
+    return hatalar.length ? { hatalar } : { is: { tur, boyut: "kucuk", gerekce, taraflar: {} } };
+  }
   const taraflar: Record<string, IsTarafi> = {};
   const hamTaraflar = ham.taraflar && typeof ham.taraflar === "object" && !Array.isArray(ham.taraflar) ? ham.taraflar as Record<string, any> : {};
   for (const [ad, t] of Object.entries(hamTaraflar)) {
@@ -171,7 +227,7 @@ export function isCikar(belge: string): { is?: IsOnerisi; hatalar?: string[] } {
     if (yollar.length > EN_FAZLA_YAZMA_YOLU) hatalar.push(`${taraf}: yazma_alani en fazla ${EN_FAZLA_YAZMA_YOLU} yol olabilir (${yollar.length} var); ortak üst klasörü ver.`);
     const yazma: string[] = [];
     for (const y of yollar.slice(0, EN_FAZLA_YAZMA_YOLU)) {
-      const r = isYolu(y, `${taraf}.yazma_alani`);
+      const r = isYolu(y, `${taraf}.yazma_alani`, secenek.bos);
       if (r.hata) hatalar.push(r.hata); else if (!yazma.includes(r.yol!)) yazma.push(r.yol!);
     }
     const test = isYolu(t?.test_alani, `${taraf}.test_alani`);
@@ -179,9 +235,14 @@ export function isCikar(belge: string): { is?: IsOnerisi; hatalar?: string[] } {
     else if (test.hata) hatalar.push(test.hata);
     taraflar[taraf] = { yazma_alani: yazma, test_alani: test.yol ?? "" };
   }
+  // Kabul ölçütleri: işin bittiğini gösteren, test edilebilir cümleler. Liste olmalı; düz metin virgülden bölünmez.
+  const kabul = (Array.isArray(ham.kabul) ? ham.kabul : []).map((x) => metin(x)).filter(Boolean);
+  if (ham.kabul !== undefined && ham.kabul !== null && !Array.isArray(ham.kabul)) hatalar.push("kabul bir liste olmalı: her ölçüt ayrı bir madde.");
+  else if (secenek.yalin && !kabul.length) hatalar.push("kabul boş: işin bittiğini gösteren ölçütleri liste olarak yaz; her biri test edilebilir tek bir cümle olsun.");
+  if (kabul.length > EN_FAZLA_KABUL) hatalar.push(`kabul en fazla ${EN_FAZLA_KABUL} ölçüt olabilir (${kabul.length} var); ölçütleri birleştir ya da işi böl.`);
   if (hatalar.length) return { hatalar };
-  const is: IsOnerisi = { tur: tur!, boyut: boyut!, gerekce, taraflar };
-  const tutarlilik = isDenetle(is);
+  const is: IsOnerisi = { tur: tur!, boyut: boyut!, gerekce, taraflar, ...(kabul.length ? { kabul } : {}) };
+  const tutarlilik = isDenetle(is, secenek);
   return tutarlilik.length ? { hatalar: tutarlilik } : { is };
 }
 
@@ -194,7 +255,7 @@ export function kosulTutar(k: Kosul | null, is: Pick<IsKaydi, "boyut" | "tarafla
 }
 
 /**
- * Aşamadaki öneri kartı yer tutucularını doldurur: {test_komutu}, {yazma_alani}, {test_alani}, {is_turu}; kalem dışındaki
+ * Aşamadaki öneri kartı yer tutucularını doldurur: {test_komutu}, {yazma_alani}, {test_alani}, {is_turu}, {kabul}; kalem dışındaki
  * {gelistirici} işin tarafından seçilir. yazabilir ve kilitle içinde alanlar liste olarak açılır. Aşamanın tarafı belliyse
  * (kalem adımı, {gelistirici} aşaması) yalnızca o tarafın alanları, değilse bütün tarafların alanları kullanılır.
  */
@@ -209,7 +270,8 @@ export function isUygula(a: Asama, is: IsKaydi): Asama {
   const tekil = (l: string[]) => [...new Set(l)];
   const yazma = tekil(secili.flatMap((t) => t.yazma_alani));
   const test = tekil(secili.map((t) => t.test_alani));
-  const degerler: Record<string, string> = { test_komutu: is.test_komutu, yazma_alani: yazma.join(", "), test_alani: test.join(", "), is_turu: IS_TURLERI[is.tur] };
+  const degerler: Record<string, string> = { test_komutu: is.test_komutu, yazma_alani: yazma.join(", "), test_alani: test.join(", "), is_turu: IS_TURLERI[is.tur],
+    kabul: (is.kabul ?? []).map((k, i) => `${i + 1}. ${k}`).join("\n") };
   const yaz = (s: string) => s.replace(/\{([a-z_]+)\}/g, (m, ad: string) => degerler[ad] ?? m);
   const yollar = (l: string[]) => tekil(l.flatMap((y) =>
     y.includes("{yazma_alani}") ? yazma.map((v) => y.replace("{yazma_alani}", v)) : y.includes("{test_alani}") ? test.map((v) => y.replace("{test_alani}", v)) : [y]));

@@ -116,7 +116,7 @@ describe("Analiz aşamalarında insan döngüsü", () => {
   });
 
   it("gerçek akışlarda analiz aşamaları açık, sonrakiler kapalı; Mini'de yok", () => {
-    const akislar = akislariYukle(path.join(KOK, "akislar"), kartlariYukle(path.join(KOK, "ajanlar")));
+    const akislar = akislariYukle(path.join(geciciKok(), "akislar"), kartlariYukle(path.join(KOK, "ajanlar")));   // geçici kök: ürünün akışları + test sabiti replatform
     const acik = (id: string) => akislar.get(id)!.asamalar.filter((a) => a.is_kurali_sana && a.once_soru).map((a) => a.id);
     expect(acik("replatform")).toEqual(["mevcut-sistem", "brif", "hedef-analiz"]);
     expect(acik("standart")).toEqual(["brif", "analiz"]);

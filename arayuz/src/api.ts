@@ -43,7 +43,7 @@ export const api = {
   fikirler: () => istek<FikirOzeti[]>("/api/fikirler"),
   fikir: (id: string) => istek<FikirDetayi>(yolu(id)),
   dosya: (id: string, yol: string) => istek<DosyaIcerigi>(`${yolu(id)}/dosya?yol=${encodeURIComponent(yol)}`),
-  yeniFikir: (g: { baslik: string; metin: string; profil: string; motor: Mod; kaynaklar?: string[]; hedef_yigin?: string; proje?: string; katilim?: Katilim }) =>
+  yeniFikir: (g: { baslik: string; metin: string; profil: string; motor: Mod; kaynaklar?: string[]; hedef_yigin?: string; proje?: string; bos_proje?: boolean; katilim?: Katilim; kapsam_disi?: string[] }) =>
     istek<{ id: string }>("/api/fikirler", g),
   karar: (id: string, secim: string, not: string, hedef?: string | null) => istek<{ ok: true }>(`${yolu(id)}/karar`, { secim, not, hedef }),
   cevap: (id: string, cevaplar: Cevap[]) => istek<{ ok: true }>(`${yolu(id)}/cevap`, { cevaplar }),

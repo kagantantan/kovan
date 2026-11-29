@@ -32,6 +32,7 @@ function kodlu(metin: string) {
 const KESIF_SERBEST: Record<string, { ad: string; ipucu: string; yer: string }> = {
   "Test komutu": { ad: "Kendi komutun", ipucu: " yazarsan önerilen yerine bu koşar (proje kökünde, tek satır)", yer: "ör. mvn -q test -Dtest='Reeskont*'" },
   "Yazma alanı": { ad: "Uygun değilse ne değişsin", ipucu: " onaylamadan yazarsan keşif notunla yeniden çalışır", yer: "ör. Yalnızca hesap paketine dokunulsun; ortak modül değişmesin" },
+  "Kabul ölçütleri": { ad: "Eksik ya da yanlışsa ne değişsin", ipucu: " onaylamadan yazarsan iş kartı notunla yeniden yazılır", yer: "ör. Negatif tutar da reddedilsin; yuvarlama yarım yukarı olsun" },
 };
 
 function OyCipleri({ oylar }: { oylar: Oy[] }) {
@@ -88,13 +89,18 @@ export function SoruPaneli({ fikirId, bekleme, onBitti }: { fikirId: string; bek
   }).length : 0;
   const hepsiniOnayla = () => setCevaplar(sorular.map((s) => ({ secilenler: [onerilenAyir(s.secenekler[0].etiket).metin], serbest: "" })));
   const MADDE_TURU: Record<string, string> = { karar: "karar", varsayim: "varsayım", kapsam: "kapsam" };
+  // Yalın akışın iş kartı: kabul ölçütleri sorusu yalnızca onda gelir
+  const isKarti = kesif && sorular.some((s) => s.baslik === "Kabul ölçütleri");
   const baslik = kapi ? `Aşama onayı: ${bekleme.asama_ad ?? ""}`
+    : isKarti ? "İş kartı hazır: onayla ya da düzelt"
     : kesif ? "Keşif tamamlandı: iş önerisini onayla"
     : gelisim
     ? `${kimler.join(" ve ")} ${sorular.length} gelişim önerisi getirdi`
     : `${kimler.join(" ve ")} ${sorular.length > 1 ? "kararını soruyor" : "soruyor"}`;
   const sonra = kapi
     ? "Onay kurulu bu aşamayı geçirdi. Alınan kararları tek tek onayla ya da değiştir: not yazdığın madde değişiklik isteği sayılır ve aşama notlarınla yeniden çalışır. Hepsini onaylarsan aşama tamamlanır. Emin olamadığın yerde aşağıdan ajana sor."
+    : isKarti
+    ? "İş kartı işin sözleşmesidir: kabul ölçütleri sağlanınca iş biter, yazma alanı ajanların dokunabileceği tek yerdir. Onayından sonra projenin testleri bir kez koşar (baz çizgisi; boş projede atlanır), kabul testi yazılıp kilitlenir, sonra kod yazılır. İş kartı belgesi sağda, Belgeler altında."
     : kesif
     ? "Tür ve boyut koşacak aşamaları belirler; yazma alanı ajanların dokunabileceği tek yerdir. Onayından sonra projenin testleri bir kez koşar (baz çizgisi), sonra iş başlar. Keşif belgesi sağda, Belgeler altında."
     : gelisim
@@ -149,8 +155,8 @@ export function SoruPaneli({ fikirId, bekleme, onBitti }: { fikirId: string; bek
               <span className="soru-cip">{gelisim && s.oneri_id ? `${s.oneri_id} ${s.baslik}` : s.baslik}</span>
               <span className="soru-kim">{kapi ? (s.kapi?.tur === "adr" ? "mimari karar, seçim sende" : s.kapi?.tur === "ozet" ? MADDE_TURU[s.kapi.madde_turu ?? "karar"] : "") : s.soran_ad}{s.coklu ? ", birden çok seçebilirsin" : ""}</span>
             </legend>
-            {kapi
-              ? s.soru.split("\n").map((satir, j) => <p key={j} className={j === 0 ? "soru-metni" : "soru-ek"}>{satir}</p>)
+            {kapi || (kesif && s.soru.includes("\n"))   /* iş kartındaki kabul ölçütleri satır satır gelir */
+              ? s.soru.split("\n").map((satir, j) => <p key={j} className={j === 0 ? "soru-metni" : "soru-ek"}>{kesif ? kodlu(satir) : satir}</p>)
               : <p className="soru-metni">{kesif ? kodlu(s.soru) : s.soru}</p>}
             {sebep && !gelisim && !kapi && !(kesif && i > 0) && <p className="soru-neden"><Simge ad={oylar.length ? "insan" : "uyari"} /> {sebep}</p>}
             <div className={`secenekler${gelisim ? " secenekler--izgara" : ""}`}>
@@ -199,7 +205,7 @@ export function SoruPaneli({ fikirId, bekleme, onBitti }: { fikirId: string; bek
 
       <div className="yuva-alt">
         <button type="button" className="dugme dugme--birincil" disabled={!hepsi || gonderiliyor} onClick={gonder}>
-          {gonderiliyor ? "Gönderiliyor..." : kapi ? (degisen ? `${degisen} değişikliği gönder` : "Onayla ve devam et") : kesif ? "Öneriyi onayla" : gelisim ? "Kararlarımı gönder" : sorular.length > 1 ? "Cevapları gönder" : "Cevabı gönder"}
+          {gonderiliyor ? "Gönderiliyor..." : kapi ? (degisen ? `${degisen} değişikliği gönder` : "Onayla ve devam et") : isKarti ? "İş kartını onayla" : kesif ? "Öneriyi onayla" : gelisim ? "Kararlarımı gönder" : sorular.length > 1 ? "Cevapları gönder" : "Cevabı gönder"}
         </button>
         {sorular.length > 1 && <span className="alan-ipucu">{sayi}/{sorular.length} {gelisim ? "öneri" : kesif || kapi ? "madde" : "soru"} cevaplandı</span>}
         {gelisim

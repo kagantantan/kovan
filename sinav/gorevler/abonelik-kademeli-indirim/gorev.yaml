@@ -1,0 +1,18 @@
+id: abonelik-kademeli-indirim
+baslik: Kademeli indirim türü
+beceri: ozellik
+zorluk: zor
+taban: sinav/projeler/abonelik-node
+istek: |
+  Yeni indirim türü ekle: kademeli. Müşteri kaydında şöyle tanımlanır:
+  { "tur": "kademeli", "kademeler": [{ "esikKurus": 20000, "oran": 5 }, { "esikKurus": 50000, "oran": 10 }] }
+  Kural: ara toplamın ulaştığı (ara toplam >= esikKurus) en yüksek eşiğin oranı uygulanır; indirim ara toplamın
+  o yüzdesidir ve yüzde indirim gibi yuvarlanır. Hiçbir eşiğe ulaşılmıyorsa indirim yoktur: fatura.indirim null olur
+  ve fatura metninde indirim satırı çıkmaz. Fatura metnindeki etiket uygulanan oranla "İndirim (kademeli %10)"
+  biçimindedir. sonDonem öteki türlerdeki gibi çalışır.
+  Kayıt denetimi (fatura oluşturulurken RangeError): kademeler boş olmayan bir dizi olmalı; her kademede esikKurus
+  pozitif tam sayı, oran 1-100 arası tam sayı; eşikler kesin artan sırada olmalı.
+  Yüzde ve sabit indirimlerin davranışı değişmesin. Kuralı docs/kurallar.md içindeki K5'e de ekle.
+test_komutu: npm test
+gizli_komut: node --test gizli/*.test.mjs
+yazma_alani: [src, test, docs]

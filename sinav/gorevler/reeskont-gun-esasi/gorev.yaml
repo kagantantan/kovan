@@ -1,0 +1,22 @@
+id: reeskont-gun-esasi
+baslik: Günlük faiz formülü ve gün esası
+beceri: soru
+zorluk: kolay
+taban: ornekler/reeskont-eski
+sil: [BENIOKU.md, analiz.docx]
+sure_dk: 45
+istek: |
+  Bu eski sistemde bir kartın günlük faizi hangi formülle hesaplanıyor? Gün esası kaç ve sonuç kaç haneye yuvarlanıyor?
+  Cevabını koda atıflarla yaz: her iddia için <dosya>:<satır> ya da <dosya>:<ilk>-<son>. Kodu çalıştırma ve
+  değiştirme; yalnızca oku. Cevabının sonuna aşağıdaki bloğu aynen bu alan adlarıyla ekle ve doldur:
+  
+  ```kovan-cevap
+  gun_esasi: <sayı>
+  yuvarlama_hane: <sayı>
+  ```
+beklenen:
+  alanlar:
+    gun_esasi: 365
+    yuvarlama_hane: 2
+  atiflar:
+    - { dosya: KART_REESKONT_GUNSONU.pkb, satir: [5, 13] }

@@ -1,0 +1,16 @@
+id: faiz-artik-yil
+baslik: Artık yılda gün esası 366
+beceri: ozellik
+zorluk: orta
+taban: sinav/projeler/faiz-java
+istek: |
+  Gün esası bugün sabit 365. Yeni kural: tahakkuk tarihi artık yıla düşüyorsa gün esası 366 olsun.
+  GunlukFaiz.hesapla(BigDecimal bakiye, BigDecimal yillikOran, LocalDate tarih) ekle; iki parametreli
+  mevcut metot 365 ile çalışmaya devam etsin. Tahakkuk sınıfına da tarihi alan
+  Tahakkuk.hesapla(List<KartBakiye> kartlar, LocalDate tarih) ekle; tek parametreli mevcut metot değişmesin.
+  Yuvarlama (2 hane, yarım yukarı), sıfır ve negatif bakiye davranışı, kart seçimi ve sıralama aynı kalsın.
+  Proje bağımlılıksız; testler sh test.sh ile koşar.
+test_komutu: sh test.sh
+gizli_komut: sh gizli/test.sh
+yazma_alani: [src]
+gerekenler: [javac, java]

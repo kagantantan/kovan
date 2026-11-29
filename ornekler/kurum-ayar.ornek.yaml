@@ -30,7 +30,9 @@ motorlar:                     # repodaki listenin yerine geçer: Ollama tanımı
     # arac_bicimi: otomatik                    # otomatik | openai | metin (sunucu tool calling desteklemiyorsa metin)
     baglam_token: 65536       # modelin bağlam penceresi; eski araç çıktıları buna göre kısaltılır
     sicaklik: 0.2
-    # en_fazla_token: 8192    # bir yanıtta en fazla token (sunucu varsayılanı küçükse ver)
+    # en_fazla_token: 8192    # bir yanıtta en fazla token, düşünme dahil (varsayılan 8192; 0: sınır yok)
+    # istek_sure_dk: 20       # tek isteğin sınırı; varsayılan adım süresinin yarısı, en az 15 dk
+    # dusunme: false          # Qwen3 gibi düşünen modelde düşünmeyi kapatır (chat_template_kwargs, reasoning_effort)
     # en_fazla_tur: 100       # bir ajan çağrısında en fazla model turu
 
 ajanlar:                      # kart ayarlarını dışarıdan değiştir: motor, model, yerel_model, sure_dk, butce_usd, efor

@@ -1,0 +1,17 @@
+id: bos-kurus-cevir
+baslik: Tutar ve kuruş çevirici
+beceri: bos
+zorluk: kolay
+istek: |
+  Bağımlılıksız bir Node modülü yaz: kurus.mjs. İki fonksiyon dışa aktarılsın.
+  kurusaCevir(metin): Türkçe biçimli tutarı kuruşa çevirir. Binlik ayracı nokta (isteğe bağlı), ondalık
+  ayracı virgül, ondalık kısım en çok iki hane. Örnekler: "1.234,56" -> 123456, "12" -> 1200,
+  "0,5" -> 50, "1234,5" -> 123450.
+  metneCevir(kurus): kuruşu Türkçe biçimli metne çevirir; her zaman iki ondalık hane ve binlik ayraç.
+  Örnekler: 123456 -> "1.234,56", 50 -> "0,50", 100000000 -> "1.000.000,00".
+  Geçersiz girdide RangeError fırlat: boş metin, harf içeren metin, ikiden fazla ondalık hane, negatif
+  tutar; metneCevir için negatif ya da tam sayı olmayan kuruş.
+test_komutu: node --test
+gizli_komut: node --test gizli/*.test.mjs
+yazma_alani: ["."]
+sure_dk: 45

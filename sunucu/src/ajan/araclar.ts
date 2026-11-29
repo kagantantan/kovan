@@ -6,6 +6,8 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
+import { uyanikZamanlayici } from "../uyanik.js";
+
 export class AracHatasi extends Error {}
 
 const YOKSAY = new Set([".git", ".svn", ".hg", "node_modules", "target", "dist", "build", ".gradle", ".idea", "__pycache__", ".venv"]);
@@ -339,12 +341,13 @@ function bash(b: AracBaglami, g: Record<string, unknown>): Promise<string> {
     p.stdout.on("data", ekle);
     p.stderr.on("data", ekle);
     let zamanAsimi = false;
-    const saat = setTimeout(() => { zamanAsimi = true; p.kill("SIGKILL"); }, sure * 1000);
+    // Uykuda geçen süre sayılmaz (uyanınca komut kaldığı yerden sürer)
+    const saat = uyanikZamanlayici(sure * 1000, () => { zamanAsimi = true; p.kill("SIGKILL"); });
     const iptal = () => p.kill("SIGKILL");
     b.sinyal?.addEventListener("abort", iptal, { once: true });
-    p.on("error", (e) => { clearTimeout(saat); coz(`Komut başlatılamadı: ${e.message}`); });
+    p.on("error", (e) => { saat.iptal(); coz(`Komut başlatılamadı: ${e.message}`); });
     p.on("close", (kod) => {
-      clearTimeout(saat);
+      saat.iptal();
       b.sinyal?.removeEventListener("abort", iptal);
       const kuyruk = cikti.length > CIKTI_SINIRI ? `(çıktının son ${CIKTI_SINIRI} karakteri)\n${cikti.slice(-CIKTI_SINIRI)}` : cikti;
       coz(zamanAsimi ? `Süre doldu (${sure} sn), komut durduruldu.\n${kuyruk}` : `Çıkış kodu: ${kod ?? "?"}\n${kuyruk}`.trimEnd());

@@ -109,8 +109,17 @@ describe("Kod atıfları denetimi", () => {
     expect(r.hatalar).toEqual([
       "kaynak/a/y.pkb:1: böyle bir dosya yok", "kaynak/a/x.pkb:11: dosya 10 satır; bu satırlar yok",
       "kaynak/a/x.pkb:7-5: dosya 10 satır; bu satırlar yok", "kaynak/../gizli.txt:1: böyle bir dosya yok",
+      // Var olmayan dosya varsa yol gösterilir: tahmin etme, gerçek bir dosya örneği
+      "Var olmayan dosyaya atıf verme: yolu tahmin etme, Glob ile bul ya da envanterdeki \"Dosyalar\" listesinden aynen al. Örnek: `kaynak/a/x.pkb:1` (bu dosyanın 1. satırı).",
     ]);
-    expect(atiflariDenetle("Bu sistem faiz hesaplıyor.", kod).hatalar[0]).toMatch(/hiç kod atfı yok/);
+    // Yalnızca satır hatası varsa yol gösterme mesajı eklenmez
+    expect(atiflariDenetle("kaynak/a/x.pkb:11", kod).hatalar).toEqual(["kaynak/a/x.pkb:11: dosya 10 satır; bu satırlar yok"]);
+    const atifsiz = atiflariDenetle("Bu sistem faiz hesaplıyor.", kod).hatalar[0];
+    expect(atifsiz).toMatch(/hiç kod atfı yok/);
+    expect(atifsiz).toContain("Örnek: `kaynak/a/x.pkb:1` (bu dosyanın 1. satırı).");
+    expect(atifsiz).toContain("envanterdeki \"Dosyalar\" listesindeki yolları aynen kullan");
+    // Örnek dosya yoksa (boş klasör) örnek verilmez
+    expect(atiflariDenetle("Atıfsız.", gecici()).hatalar[0]).not.toContain("Örnek:");
   });
 });
 

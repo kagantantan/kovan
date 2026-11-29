@@ -31,6 +31,7 @@ export interface ProjeOzeti {
   satir: number;
   turler: { tur: string; dosya: number; satir: number }[];
   ust_duzey: string[];         // kökteki klasör ve dosyalar
+  dosyalar?: { yol: string; satir: number }[];   // alınan dosyalar (proje/ köküne göre); envanter küçük projede hepsini listeler
   utf8_olmayan: string[];      // proje/ köküne göre; ajan değiştirirse yamaya girmez, ayrı dosya olarak çıkar
   atlanan: { yol: string; neden: string }[];
   test_komutu: string | null;  // deterministik öneri; koşacak komutu kullanıcı onaylar
@@ -59,7 +60,7 @@ export function projeIceAl(hamYol: string, hedef: string, asil: string): ProjeOz
   if (hedefGercek === kaynakGercek || hedefGercek.startsWith(kaynakGercek + path.sep)) {
     throw new KovanHatasi(`Proje klasörü Kovan'ın çalışma klasörünü içeriyor: ${yol}. Yalnızca projenin kendi klasörünü ver.`);
   }
-  const ozet: ProjeOzeti = { yol, dosya_sayisi: 0, boyut: 0, satir: 0, turler: [], ust_duzey: [], utf8_olmayan: [], atlanan: [], test_komutu: null };
+  const ozet: ProjeOzeti = { yol, dosya_sayisi: 0, boyut: 0, satir: 0, turler: [], ust_duzey: [], dosyalar: [], utf8_olmayan: [], atlanan: [], test_komutu: null };
   const turler = new Map<string, { dosya: number; satir: number }>();
 
   const kopyala = (kaynak: string, rel: string) => {
@@ -87,6 +88,7 @@ export function projeIceAl(hamYol: string, hedef: string, asil: string): ProjeOz
     const metin = !ikiliMi(kaynak);
     const satir = metin ? satirSay(kaynak) : 0;
     ozet.satir += satir;
+    if (ozet.dosyalar!.length < ENVANTER_DOSYA_SINIRI + 1) ozet.dosyalar!.push({ yol: rel, satir });
     if (metin && !utf8Mi(fs.readFileSync(kaynak))) ozet.utf8_olmayan.push(rel);
     const tur = TURLER[path.extname(ad).toLowerCase()] ?? (metin ? "Metin" : "Diğer");
     const t = turler.get(tur) ?? { dosya: 0, satir: 0 };
@@ -129,6 +131,10 @@ export function testKomutuSapta(kok: string): string | null {
 
 const binlik = (n: number) => n.toLocaleString("tr-TR");
 
+/** Bu kadar ya da daha az dosyalı projede envanter bütün dosyaları satır sayılarıyla listeler. Ajan araç kullanmasa da
+ *  gerçek yolları görür; küçük model yol uydurmaz (yerel modelle ölçümde görüldü). Büyük projede liste istemi şişirir. */
+export const ENVANTER_DOSYA_SINIRI = 150;
+
 /** Ajanların ilk okuyacağı döküm: proje nerede, ne büyüklükte, hangi türler, kökte neler var. */
 export function projeEnvanteri(o: ProjeOzeti): string {
   const p = ["# Proje envanteri", "",
@@ -138,6 +144,10 @@ export function projeEnvanteri(o: ProjeOzeti): string {
     "## Kökte", ...o.ust_duzey.map((x) => `- ${PROJE_KLASORU}/${x}`), "",
     "## Türlere göre", "| Tür | Dosya | Satır |", "|---|---|---|",
     ...o.turler.map((t) => `| ${t.tur} | ${binlik(t.dosya)} | ${t.satir ? binlik(t.satir) : "-"} |`)];
+  if (o.dosyalar?.length && o.dosya_sayisi <= ENVANTER_DOSYA_SINIRI) {
+    p.push("", "## Dosyalar", "Atıflarda bu yolları aynen kullan (`proje/<dosya>:<satır>`); listede olmayan bir dosyaya atıf verme.",
+      ...o.dosyalar.map((d) => `- ${PROJE_KLASORU}/${d.yol}${d.satir ? ` (${binlik(d.satir)} satır)` : ""}`));
+  }
   if (o.utf8_olmayan.length) {
     p.push("", "## UTF-8 olmayan dosyalar", "Bu dosyalar asıl kodlamasıyla duruyor. Değiştirmen gerekiyorsa belgende açıkça yaz; yamaya girmez, ayrı dosya olarak teslim edilir.");
     for (const y of o.utf8_olmayan.slice(0, 100)) p.push(`- ${PROJE_KLASORU}/${y}`);

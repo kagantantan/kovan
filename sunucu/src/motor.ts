@@ -10,6 +10,7 @@ import path from "node:path";
 import type { AjanKarti } from "./kartlar.js";
 import type { MotorDurumu } from "./tipler.js";
 import { bekle, kisalt } from "./ortak.js";
+import { sureMetni, uyanikZamanlayici } from "./uyanik.js";
 
 // ----------------------------------------------------------------------------------------
 // Sözleşmeler
@@ -17,7 +18,8 @@ import { bekle, kisalt } from "./ortak.js";
 export interface AjanCagrisi {
   rol: string;
   asama_id: string;
-  gorev_turu: "uret" | "inceleme" | "karar" | "sohbet";   // karar: ortak kararda oy; sohbet: projenin sahibinin sorusuna cevap (salt okunur)
+  gorev_turu: "uret" | "inceleme" | "karar" | "sohbet" | "ozet";   // karar: ortak kararda oy; sohbet: projenin sahibinin sorusuna cevap (salt okunur);
+                                                                // ozet: üreticinin unuttuğu karar özeti bloğu (araçsız ek çağrı)
   sistem: string;
   istem: string;
   model: string;
@@ -46,6 +48,7 @@ export interface AjanSonucu {
   ham: string;
   izin_retleri: string[];
   kalici_hata: boolean;   // oturum yok, limit doldu, Ollama kapalı: hemen tekrar denemenin anlamı yok
+  uyku_sn?: number;       // çağrı sürerken bilgisayarın uykuda geçirdiği süre (süre sınırına sayılmaz)
 }
 
 export function sonuc(alanlar: Partial<AjanSonucu>): AjanSonucu {
@@ -223,6 +226,11 @@ export function jsonCikar(metin: string, anahtar = "karar"): Record<string, unkn
   return null;
 }
 
+/** Süre aşımı mesajına: uykuda geçen süre sayılmadıysa söyle (bir dakikadan kısa uykular gürültü). */
+export function uykuNotu(uyku_ms: number): string {
+  return uyku_ms >= 60_000 ? ` (bilgisayarın uykuda geçirdiği ${sureMetni(uyku_ms)} sayılmadı)` : "";
+}
+
 /** Süreci ve açtığı alt süreçleri (aynı süreç grubu) kapatır. */
 export function sureciOldur(p: ChildProcess): void {
   if (!p.pid || p.exitCode !== null) return;
@@ -371,8 +379,9 @@ export class ClaudeMotoru implements Motor {
       let zamanAsimi = false;
       let bitti = false;
       const sure = () => (Date.now() - t0) / 1000;
-      const saat = setTimeout(() => { zamanAsimi = true; sureciOldur(p); }, c.sure_sn * 1000);
-      const kapat = () => { clearTimeout(saat); c.surecCb?.(p, true); };
+      // Uykuda geçen süre sayılmaz: Mac uyurken claude da donar, uyanınca kaldığı yerden sürer
+      const saat = uyanikZamanlayici(c.sure_sn * 1000, () => { zamanAsimi = true; sureciOldur(p); });
+      const kapat = () => { saat.iptal(); c.surecCb?.(p, true); };
       p.stdout!.setEncoding("utf8").on("data", (d) => { cikti += d; });
       p.stderr!.setEncoding("utf8").on("data", (d) => { hata += d; });
       p.on("error", (e) => {
@@ -384,9 +393,10 @@ export class ClaudeMotoru implements Motor {
         if (bitti) return;
         bitti = true; kapat();
         if (zamanAsimi) {
-          coz(sonuc({ zaman_asimi: true, sure_sn: sure(), hata: `Süre sınırı aşıldı (${Math.round(c.sure_sn)} sn); süreç durduruldu` }));
+          const uyku = saat.saat.uykuMs();
+          coz(sonuc({ zaman_asimi: true, sure_sn: sure(), uyku_sn: uyku / 1000, hata: `Süre sınırı aşıldı (${Math.round(c.sure_sn)} sn); süreç durduruldu${uykuNotu(uyku)}` }));
         } else {
-          coz(this.coz(cikti, hata, kod ?? -1, sure()));
+          coz({ ...this.coz(cikti, hata, kod ?? -1, sure()), uyku_sn: saat.saat.uykuMs() / 1000 });
         }
       });
       c.surecCb?.(p, false);
@@ -1165,18 +1175,27 @@ function denemeIlkDosya(kok: string, onek: string): string | null {
   return null;
 }
 
-function denemeKesif(kod: string, fikir: string): string {
+function denemeKesif(kod: string, fikir: string, soruOlabilir = false): string {
   const ornek = fs.existsSync(path.join(kod, DENEME_PROJE_DOSYA));
+  // Yalın akışta istek bir soruysa (ilk satırı soru işaretiyle bitiyorsa) iş kartı yazılmaz: atıflı cevap ve tur: soru
+  if (soruOlabilir && /\?\s*$/.test(fikir.trim().split("\n")[0] ?? "")) {
+    const ilk = (ornek ? DENEME_PROJE_DOSYA : denemeIlkDosya(path.join(kod, "proje"), "proje")) ?? "proje/README.md";
+    return ["# Cevap (deneme)", "", "> Bu belgeyi sahte motor üretti; gerçek bir ajan çalışmadı. Sahte motor soruyu cevaplamaz, yalnızca akışı gösterir.", "",
+      "## Soru", kisalt(fikir.trim(), 300) || "-", "", "## Cevap", `- Projede ilk bakılan dosya (${ilk}:1).`, "",
+      "## İş önerisi", "```kovan-is", "tur: soru", "gerekce: İstek bir soru; kod ya da test değişikliği istemiyor.", "```"].join("\n");
+  }
   const [tur, boyut] = /entegrasyon|entegre/i.test(fikir) ? ["entegrasyon", "buyuk"] : /özellik|özet/i.test(fikir) ? ["ozellik", "orta"] : ["hata", "kucuk"];
   const ek = denemeIlkDosya(path.join(kod, "kaynak"), "kaynak");
   const ekSatiri = ek ? [`- Ek: verilen belge okundu (${ek}:1).`] : [];
   const blok = (yazma: string, test: string, gerekce: string) => ["## İş önerisi", "```kovan-is", `tur: ${tur}`, `boyut: ${boyut}`, `gerekce: ${gerekce}`,
+    "kabul:", ...(ornek ? ["  - Taksitlerin toplamı her zaman toplam tutara eşittir", "  - Bölümden kalan kuruş son taksite eklenir", "  - Tam bölünen tutarlarda sonuç değişmez"]
+      : ["  - İstenen davranış testle gösterilir"]),
     "taraflar:", "  be:", `    yazma_alani: [${yazma}]`, `    test_alani: ${test}`, "```"];
   if (!ornek) {
     const ilk = denemeIlkDosya(path.join(kod, "proje"), "proje") ?? "proje/README.md";
     return ["# Keşif (deneme)", "", "> Bu belgeyi sahte motor üretti; gerçek bir ajan çalışmadı. Sahte motor yalnızca Kovan'ın örnek projesinde (ornekler/proje-ornek) gerçek bir değişiklik yapar.", "",
       "## İstek", kisalt(fikir.trim(), 300) || "-", "", "## İşin geçtiği yer", `- Projede ilk bakılan dosya (${ilk}:1).`, ...ekSatiri, "",
-      ...blok(ilk, "proje/kovan-deneme-test", "Deneme modu: proje tanınmadı; öneri yalnızca akışı göstermek için.")].join("\n");
+      ...blok(ilk, "proje/kovan-deneme-test", "Deneme modunda proje tanınmadı; öneri yalnızca akışı göstermek için.")].join("\n");
   }
   const satirlar = fs.readFileSync(path.join(kod, DENEME_PROJE_DOSYA), "utf8").split("\n");
   const n = Math.max(1, satirlar.findIndex((x) => x.includes("Math.floor")) + 1);
@@ -1189,12 +1208,47 @@ function denemeKesif(kod: string, fikir: string): string {
     ...blok("proje/src", "proje/test/kovan", "Tek fonksiyonda kalan kuruş kaybı; bir kaynak dosyası etkileniyor, mevcut testler korunuyor.")].join("\n");
 }
 
+// Boş projeyle başlayan işte (yalın akış) sahte motorun ürettiği küçük örnek: selam fonksiyonu, testi ve iş kartı.
+const DENEME_BOS_ISARETI = "Bu iş boş bir projeyle başlıyor";
+const DENEME_BOS_KESIF = ["# İş kartı (deneme)", "", "> Bu belgeyi sahte motor üretti; gerçek bir ajan çalışmadı. Boş projede sahte motor, isteğin ne olduğuna bakmadan küçük bir \"merhaba\" modülü yazar.", "",
+  "## Yapılacak", "- `proje/merhaba.mjs`: `selam(ad)` fonksiyonu.", "- `proje/test/merhaba.test.mjs`: kabul testleri (Node'un kendi test koşucusu; komut: `node --test`).", "",
+  "## İş önerisi", "```kovan-is", "tur: ozellik", "gerekce: Deneme modunda boş proje; öneri yalnızca akışı göstermek için.",
+  "kabul:", "  - selam() çağrısı \"Merhaba dünya\" döndürür", "  - selam(\"Ada\") çağrısı \"Merhaba Ada\" döndürür",
+  "taraflar:", "  be:", "    yazma_alani: [proje]", "    test_alani: proje/test", "```"].join("\n");
+const DENEME_BOS_TEST = `import assert from "node:assert/strict";
+import { test } from "node:test";
+import { selam } from "../merhaba.mjs";
+
+test("selam() varsayılan selamı verir", () => {
+  assert.equal(selam(), "Merhaba dünya");
+});
+
+test("selam(ad) adla selamlar", () => {
+  assert.equal(selam("Ada"), "Merhaba Ada");
+});
+`;
+const DENEME_BOS_KOD = `// Deneme modu: sahte motorun yazdığı örnek modül.
+
+/** @param {string} [ad] */
+export function selam(ad = "dünya") {
+  return \`Merhaba \${ad}\`;
+}
+`;
+
 /** Mevcut proje akışında sahte motorun üretimi. null: genel deneme belgesine düş. */
 function denemeProje(c: AjanCagrisi, ilkTur: boolean): string | null {
   if (c.rol === "proje-yoneticisi" && c.asama_id === "teslim-plani") return DENEME_PROJE_PLAN;
   const kod = c.cwd;
   if (path.basename(kod) !== "kod") return null;
-  if (c.asama_id === "kesif") return denemeKesif(kod, /### fikir\n([\s\S]*?)(?=\n### |\n## |$)/.exec(c.istem)?.[1] ?? "");
+  // Boş proje (yalın akış): sahte motor küçük bir "merhaba" modülünü test önce yazarak gerçekten üretir
+  if (c.istem.includes(DENEME_BOS_ISARETI)) {
+    const yazBos = (rel: string, metin: string) => { fs.mkdirSync(path.dirname(path.join(kod, rel)), { recursive: true }); fs.writeFileSync(path.join(kod, rel), metin, "utf8"); };
+    if (c.asama_id === "kesif") return DENEME_BOS_KESIF;
+    if (c.rol === "test-otomasyon") { yazBos("proje/test/merhaba.test.mjs", DENEME_BOS_TEST); return "Deneme modu: proje/test/merhaba.test.mjs yazıldı. Kod henüz yok; test kırmızı."; }
+    if (c.rol === "be-yazilimci" || c.rol === "fe-yazilimci") { yazBos("proje/merhaba.mjs", DENEME_BOS_KOD); return "Deneme modu: proje/merhaba.mjs yazıldı; kabul testleri yeşil."; }
+    return null;
+  }
+  if (c.asama_id === "kesif") return denemeKesif(kod, /### fikir\n([\s\S]*?)(?=\n### |\n## |$)/.exec(c.istem)?.[1] ?? "", c.istem.includes("tur: soru"));
   if (!["test-otomasyon", "be-yazilimci", "fe-yazilimci"].includes(c.rol)) return null;
   if (!fs.existsSync(path.join(kod, DENEME_PROJE_DOSYA))) return "Deneme modu: bu proje Kovan'ın örnek projesi değil; sahte motor gerçek bir değişiklik yapamaz.";
   const yaz = (rel: string, metin: string) => {
@@ -1254,6 +1308,7 @@ export class DenemeMotoru implements Motor {
     let yapisal: Record<string, unknown> | null = null;
     if (c.gorev_turu === "inceleme") { yapisal = this.incele(c); metin = JSON.stringify(yapisal); }
     else if (c.gorev_turu === "karar") { yapisal = DenemeMotoru.oyla(c); metin = JSON.stringify(yapisal); }
+    else if (c.gorev_turu === "ozet") metin = denemeOzeti(c.asama_id).trim();
     else if (c.gorev_turu === "sohbet") {
       const soru = /^# Soru \(projenin sahibinden\)\n\n([\s\S]*?)(?=\n## |$)/.exec(c.istem)?.[1].trim() ?? "";
       metin = `Deneme modu: sorunu aldım ("${kisalt(soru, 120)}"). Gerçek bir ajan çalışmadığı için yalnızca akışı gösteriyorum.\n\n` +
@@ -1362,7 +1417,7 @@ export class DenemeMotoru implements Motor {
     if (sorabilir && !replatform && c.rol === "urun-sahibi" && c.asama_id === "brif" && !c.istem.includes("### Arayüz dili")) {
       return "Brifi yazmadan önce bir kararına ihtiyacım var.\n\n```kovan-soru\n" + JSON.stringify(DENEME_PO_SORUSU, null, 2) + "\n```";
     }
-    if (c.istem.includes("## Mevcut proje\n")) {
+    if (c.istem.includes("## Mevcut proje\n") || c.istem.includes(DENEME_BOS_ISARETI)) {
       const r = denemeProje(c, !geriBildirimVar);
       if (r !== null) return r;
     }

@@ -62,7 +62,8 @@ export interface SohbetMesaji {
 export type AsamaTuru = "ajan" | "insan" | "kalemler" | "gelisim" | "kesif" | "kontrol";
 
 /** Mevcut proje üzerinde iş: keşfin önerdiği, senin onayladığın öneri kartı (.kovan/is.json). */
-export type IsTuru = "hata" | "ozellik" | "entegrasyon";
+/** soru: kod ya da test değişikliği istemeyen, atıflı cevapla biten iş (yalnızca yalın akışta). */
+export type IsTuru = "hata" | "ozellik" | "entegrasyon" | "soru";
 export type IsBoyutu = "kucuk" | "orta" | "buyuk";
 export interface IsTarafi {
   yazma_alani: string[];   // kod/ köküne göre, proje/ altında: ajanların yazabileceği klasör ve dosyalar
@@ -73,6 +74,7 @@ export interface IsOnerisi {
   boyut: IsBoyutu;
   gerekce: string;
   taraflar: Record<string, IsTarafi>;   // be, fe
+  kabul?: string[];                     // kabul ölçütleri: iş bunlar sağlanınca biter (yalın akışta zorunlu; testler bunlardan yazılır)
 }
 export interface IsKaydi extends IsOnerisi {
   test_komutu: string;     // proje kökünde koşar; sen onayladın
@@ -133,6 +135,7 @@ export interface Bekleme {
   asama_id: string | null;
   asama_ad: string | null;
   mesaj: string;
+  baslik?: string;            // tur sınırında: "Testler geçmedi", "Sistem denetimi geçmedi", "Onay kurulu ikna olmadı"...
   secenekler: Secenek[];
   sorular?: AjanSorusu[];
   kaynak?: BeklemeKaynagi;
@@ -142,6 +145,7 @@ export interface Bekleme {
   adim_id: number;
   zaman: string;
   geri_hedefler?: { id: string; ad: string }[];
+  cikarilabilir?: string[];   // tur sınırında: bu fikirde devreden çıkarılabilecek onaycılar (yalnızca atlanabilir olanlar, ör. mevzuat)
   varsayilan_hedef?: string | null;
   birader?: BiraderDegerlendirmesi | null;   // kapıda: Büyük Birader'in bu aşama için değerlendirmesi
 }
@@ -163,12 +167,24 @@ export interface ProjeBilgisi {
   utf8_olmayan: number;
   atlanan: number;
   test_komutu: string | null;   // saptanan öneri
+  bos?: boolean;                // boş projeyle başlandı (yalın akış): klasör verilmedi, iş sıfırdan yazılır
 }
 
 /** İş bitince çıkan yama: cikti/degisiklik.patch ve yamaya girmeyen dosyalar. */
 export interface YamaOzeti {
   dosya: string;           // fikir klasörüne göre
   dosyalar: { yol: string; durum: "eklendi" | "silindi" | "degisti"; ayri: boolean }[];
+}
+
+/** Onaycının KÜÇÜK bulgusu: aşamayı durdurmaz; aynı aşamanın sonraki turuna ve bu belgeyi girdi alan aşamalara not olarak gider. */
+export interface OnayNotu {
+  asama_id: string;
+  asama_ad: string;
+  cikti: string | null;     // notun ilgili olduğu belge
+  inceleyen: string;        // kart id
+  inceleyen_ad: string;
+  metin: string;
+  tur: number;
 }
 
 export interface Fikir {
@@ -195,6 +211,8 @@ export interface Fikir {
   temel_fikir?: string | null;    // önceki sürümün fikir id'si
   sonraki_surum?: string | null;  // bu fikirden başlatılan yeni sürüm
   kapsam_disi?: string[];         // "bu fikirde alanıma giren konu yok" diyen onaycılar (ör. mevzuat)
+  cikarilanlar?: string[];        // kapsam_disi içinden: projenin sahibinin tur sınırında devreden çıkardıkları
+  notlar?: OnayNotu[];            // onay kurulunun küçük (engellemeyen) bulguları
   kaynak?: KaynakBilgisi | null;   // replatform: mevcut sistemin kodu ve dokümanları (kod/kaynak/); mevcut projede: ekler
   proje?: ProjeBilgisi | null;     // mevcut proje üzerinde iş: projenin çalışma kopyası (kod/proje/)
   katilim?: Katilim;               // aşama sonu kapısı: eski kayıtlarda yok (sonda)
@@ -325,6 +343,7 @@ export interface FikirOzeti {
   asama_no: number;
   asama_sayisi: number;
   bekleme_sebebi: BeklemeSebebi | null;
+  bekleme_basligi?: string | null;   // tur sınırında engelin türü ("Testler geçmedi"...)
   birader: BiraderHukmu | null;   // Büyük Birader'in son hükmü (listede işaret için)
 }
 
@@ -361,6 +380,7 @@ export interface FikirDetayi {
   fikir: Fikir;
   klasor: string;        // fikrin bu makinedeki klasörü: belgeler/, kod/ (ürün), incelemeler/
   akis_ad: string;
+  yalin: boolean;        // yalın akış (proje ile çalış): iki kapı var, onay kapısı seçimi ve boyut gösterilmez
   asamalar: AsamaGorunumu[];
   adimlar: Adim[];
   bekleme: Bekleme | null;
@@ -494,5 +514,6 @@ export interface AkisOzeti {
   ortak_karar: boolean;
   kaynak: "zorunlu" | "yok" | "proje";   // zorunlu: mevcut sistemin kaynaklarıyla başlar (replatform); proje: mevcut proje üzerinde iş
   buyuk_birader: boolean;                // bu akışta Büyük Birader çalışır mı (ayarda da açık olmalı)
+  yalin: boolean;                        // yalın akış: onay kurulu ve ara kapı yok; boş projeyle de başlar
   asamalar: AkisAsamaOzeti[];
 }

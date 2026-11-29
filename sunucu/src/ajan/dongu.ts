@@ -11,6 +11,7 @@ import http from "node:http";
 import https from "node:https";
 import tls from "node:tls";
 
+import { UyanikSaat, sureMetni, uyanikZamanlayici } from "../uyanik.js";
 import { ARAC_SEMALARI, aracCalistir, type AracBaglami } from "./araclar.js";
 
 export type AracBicimi = "otomatik" | "openai" | "metin";
@@ -24,9 +25,12 @@ export interface BaglantiAyari {
   ca: string | null;                 // ek kök sertifika (PEM), kurum içi HTTPS için
   arac_bicimi: AracBicimi;
   sicaklik: number | null;
-  en_fazla_token: number | null;
+  en_fazla_token: number | null;     // yanıt başına token sınırı (düşünme dahil); kaçak üretimi keser
   baglam_token: number;
   en_fazla_tur: number;
+  // Aşağıdakiler sonradan eklendi; eski bir üst süreç göndermezse varsayılan geçerli
+  istek_sure_sn?: number | null;     // tek bir istek en çok bu kadar sürer; yoksa adım süresinin yarısı (en az 15 dk)
+  dusunme?: boolean | null;          // false: Qwen3 gibi düşünen modellerde düşünmeyi kapatır; yoksa sunucunun varsayılanı
 }
 
 export interface DonguIstegi {
@@ -50,6 +54,7 @@ export interface DonguSonucu {
   tur_sayisi: number;
   izin_retleri: string[];
   arac_bicimi: AracBicimi;
+  uyku_sn: number;                   // bilgisayarın uykuda geçirdiği süre; süre sınırına sayılmadı
 }
 
 // ------------------------------------------------------------------------------------------
@@ -70,28 +75,31 @@ export function basliklar(b: Pick<BaglantiAyari, "anahtar" | "anahtar_basligi" |
 /** JSON isteği. Kurum içi HTTPS için ek kök sertifika varsayılan köklere eklenir (yerine geçmez). */
 export function jsonIstek(b: Pick<BaglantiAyari, "adres" | "anahtar" | "anahtar_basligi" | "ek_basliklar" | "ca">, yol: string,
   govde: unknown, secenek: { yontem?: "GET" | "POST"; sure_ms: number; sinyal?: AbortSignal }): Promise<any> {
+  // Süre uyanık zamanla ölçülür: Mac uyurken yerel sunucu da donar, uyanınca yanıt kaldığı yerden gelir
   const url = new URL(b.adres.replace(/\/+$/, "") + yol);
   const istemci = url.protocol === "https:" ? https : http;
   const veri = govde === undefined ? undefined : JSON.stringify(govde);
   const h = basliklar(b);
   if (veri !== undefined) { h["content-type"] = "application/json"; h["content-length"] = String(Buffer.byteLength(veri)); }
   return new Promise((coz, red) => {
+    let saat: { iptal: () => void } | null = null;
+    const bitir = (f: () => void) => { saat?.iptal(); f(); };
     const istek = istemci.request(url, {
       method: secenek.yontem ?? (veri === undefined ? "GET" : "POST"), headers: h, signal: secenek.sinyal,
       ...(url.protocol === "https:" && b.ca ? { ca: [...tls.rootCertificates, b.ca] } : {}),
     }, (yanit) => {
       const parcalar: Buffer[] = [];
       yanit.on("data", (d: Buffer) => parcalar.push(d));
-      yanit.on("end", () => {
+      yanit.on("end", () => bitir(() => {
         const metin = Buffer.concat(parcalar).toString("utf8");
         const durum = yanit.statusCode ?? 0;
         if (durum < 200 || durum >= 300) return red(new HttpHatasi(durum, metin));
         try { coz(metin ? JSON.parse(metin) : {}); } catch { red(new HttpHatasi(durum, `JSON olmayan yanıt: ${metin.slice(0, 200)}`)); }
-      });
-      yanit.on("error", red);
+      }));
+      yanit.on("error", (e) => bitir(() => red(e)));
     });
-    istek.setTimeout(secenek.sure_ms, () => istek.destroy(Object.assign(new Error("istek zaman aşımına uğradı"), { code: "ETIMEDOUT" })));
-    istek.on("error", red);
+    saat = uyanikZamanlayici(secenek.sure_ms, () => istek.destroy(Object.assign(new Error("istek zaman aşımına uğradı"), { code: "ETIMEDOUT", istek_siniri: true })));
+    istek.on("error", (e) => bitir(() => red(e)));
     istek.end(veri);
   });
 }
@@ -239,14 +247,42 @@ const bekle = (ms: number, sinyal?: AbortSignal) => new Promise<void>((coz) => {
 
 const aracMetniMi = (govde: string) => /tool|function/i.test(govde);
 
+/** Tek bir isteğin varsayılan sınırı: adım süresinin yarısı, ama en az 15 dakika (adım daha kısaysa adımın tamamı). */
+export function varsayilanIstekSuresi(adim_sn: number): number {
+  return Math.min(adim_sn, Math.max(adim_sn / 2, 15 * 60));
+}
+
+/** Yanıt için token sınırı: ayardaki sınır, ama istemle birlikte bağlama sığacak kadar (en az 1024). */
+export function yanitTokenSiniri(b: Pick<BaglantiAyari, "en_fazla_token" | "baglam_token">, istemKarakter: number): number | null {
+  if (!b.en_fazla_token) return null;
+  const pay = Math.max(256, Math.floor(b.baglam_token * 0.03));
+  return Math.max(1024, Math.min(b.en_fazla_token, b.baglam_token - Math.ceil(istemKarakter / 2.6) - pay));
+}
+
 export async function ajanDongusu(b: BaglantiAyari, i: DonguIstegi, secenek: { sinyal?: AbortSignal; ortam?: NodeJS.ProcessEnv } = {}): Promise<DonguSonucu> {
-  const bitis = Date.now() + i.sure_sn * 1000;
-  const kalanMs = () => bitis - Date.now();
+  // Süre uyanık zamanla ölçülür: Mac uyurken geçen süre sınıra sayılmaz
+  const saat = new UyanikSaat();
+  try {
+    const r = await dongu(b, i, secenek, saat);
+    const uyku = saat.uykuMs();
+    r.uyku_sn = Math.round(uyku / 100) / 10;
+    if (r.zaman_asimi && uyku >= 60_000 && r.hata) r.hata += ` (bilgisayarın uykuda geçirdiği ${sureMetni(uyku)} sayılmadı)`;
+    return r;
+  } finally {
+    saat.dur();
+  }
+}
+
+async function dongu(b: BaglantiAyari, i: DonguIstegi, secenek: { sinyal?: AbortSignal; ortam?: NodeJS.ProcessEnv }, saat: UyanikSaat): Promise<DonguSonucu> {
+  const kalanMs = () => i.sure_sn * 1000 - saat.uyanikMs();
+  // Bitmeyen bir yanıt (kaçak üretim) bütün adım süresini yemesin: tek istek en çok bu kadar sürer, sonra yeniden denenir
+  const istekMs = Math.max(1, b.istek_sure_sn ?? varsayilanIstekSuresi(i.sure_sn)) * 1000;
+  let kesilen = 0;
   const araclar = i.araclar.filter((a) => a in ARAC_SEMALARI);
   let bicim: AracBicimi = b.arac_bicimi;
   const sonuc: DonguSonucu = {
     ok: false, metin: "", hata: null, kalici_hata: false, zaman_asimi: false, girdi_token: 0, cikti_token: 0,
-    tur_sayisi: 0, izin_retleri: [], arac_bicimi: bicim,
+    tur_sayisi: 0, izin_retleri: [], arac_bicimi: bicim, uyku_sn: 0,
   };
   const baglam: AracBaglami = {
     cwd: i.cwd, araclar, izinli: i.izinli, ortam: secenek.ortam ?? process.env, kalanSn: () => kalanMs() / 1000,
@@ -266,29 +302,39 @@ export async function ajanDongusu(b: BaglantiAyari, i: DonguIstegi, secenek: { s
   }
   const sinirKarakter = Math.max(20_000, Math.floor(b.baglam_token * 3 * 0.7));
   const bitir = (alanlar: Partial<DonguSonucu>) => Object.assign(sonuc, { arac_bicimi: bicim }, alanlar);
+  const sureDoldu = () => bitir({ zaman_asimi: true, hata: `Süre sınırı aşıldı (${i.sure_sn} sn)` + (kesilen
+    ? `; ${kesilen} yanıt istek başına sınırda (${sureMetni(istekMs)}) kesildi: model bitmeyen bir yanıt üretiyor olabilir` : "") });
 
   for (let tur = 1; tur <= b.en_fazla_tur; tur++) {
     if (secenek.sinyal?.aborted) return bitir({ hata: "Durduruldu" });
-    if (kalanMs() <= 0) return bitir({ zaman_asimi: true, hata: `Süre sınırı aşıldı (${i.sure_sn} sn)` });
+    if (kalanMs() <= 0) return sureDoldu();
     baglamKirp(mesajlar, sinirKarakter);
     const yerelAraclar = araclar.length && bicim !== "metin";
+    const tools = yerelAraclar ? araclar.map((a) => ({ type: "function", function: { name: a, description: ARAC_SEMALARI[a].aciklama, parameters: ARAC_SEMALARI[a].parametreler } })) : null;
+    const tokenSiniri = yanitTokenSiniri(b, mesajlar.reduce((t, m) => t + boyut(m), 0) + (tools ? JSON.stringify(tools).length : 0));
     const govde = {
       model: b.model,
       messages: mesajlar.map(({ arac_sonucu: _a, ...m }) => m),
-      ...(yerelAraclar ? { tools: araclar.map((a) => ({ type: "function", function: { name: a, description: ARAC_SEMALARI[a].aciklama, parameters: ARAC_SEMALARI[a].parametreler } })) } : {}),
+      ...(tools ? { tools } : {}),
       ...(b.sicaklik !== null ? { temperature: b.sicaklik } : {}),
-      ...(b.en_fazla_token ? { max_tokens: b.en_fazla_token } : {}),
+      ...(tokenSiniri ? { max_tokens: tokenSiniri } : {}),
+      // Ollama reasoning_effort'u, vLLM ve SGLang chat_template_kwargs'ı okur; ikisi de bilinmeyen alanı yok sayar
+      ...(b.dusunme === false ? { reasoning_effort: "none", chat_template_kwargs: { enable_thinking: false } } : {}),
       stream: false,
     };
 
     let yanit: any = null;
     for (let deneme = 1; ; deneme++) {
+      // İstek başına sınır adımın kalanından kısaysa geçerli; değilse istek adımın sonunda kesilir (süre aşımı)
+      const istekSinirli = istekMs < kalanMs();
       try {
-        yanit = await jsonIstek(b, "/chat/completions", govde, { sure_ms: Math.max(1000, kalanMs()), sinyal: secenek.sinyal });
+        yanit = await jsonIstek(b, "/chat/completions", govde, { sure_ms: Math.max(1000, Math.min(kalanMs(), istekMs)), sinyal: secenek.sinyal });
         break;
       } catch (e) {
         if (secenek.sinyal?.aborted) return bitir({ hata: "Durduruldu" });
-        if (kalanMs() <= 0) return bitir({ zaman_asimi: true, hata: `Süre sınırı aşıldı (${i.sure_sn} sn)` });
+        const sinirda = istekSinirli && Boolean((e as { istek_siniri?: boolean })?.istek_siniri);
+        if (sinirda) kesilen++;
+        if (kalanMs() <= 0) return sureDoldu();
         // vLLM'de tool parser kapalıysa tools içeren istek 400 alır: araçları metinle anlatarak sürdür
         if (e instanceof HttpHatasi && (e.durum === 400 || e.durum === 422) && yerelAraclar && bicim === "otomatik" && aracMetniMi(e.govde)) {
           bicim = "metin";
@@ -296,6 +342,11 @@ export async function ajanDongusu(b: BaglantiAyari, i: DonguIstegi, secenek: { s
           tur--;
           yanit = null;
           break;
+        }
+        // İstek başına sınırda kesilen yanıt yeniden denenir (aynı istem çoğu zaman ikinci denemede biter)
+        if (sinirda) {
+          if (deneme < 3) continue;
+          return bitir({ hata: `Modelin yanıtı ${sureMetni(istekMs)} içinde ${kesilen} kez bitmedi: model bitmeyen bir yanıt üretiyor olabilir (motor ayarında istek_sure_dk, en_fazla_token, dusunme)` });
         }
         const h = baglantiHatasi(e, b.adres);
         if (h.gecici && deneme < 3) { await bekle(Math.min([2000, 5000][deneme - 1], Math.max(0, kalanMs() - 1000)), secenek.sinyal); continue; }
@@ -308,6 +359,7 @@ export async function ajanDongusu(b: BaglantiAyari, i: DonguIstegi, secenek: { s
     sonuc.girdi_token += Number(yanit.usage?.prompt_tokens ?? 0);
     sonuc.cikti_token += Number(yanit.usage?.completion_tokens ?? 0);
     const mesaj = yanit.choices?.[0]?.message ?? {};
+    const kesik = yanit.choices?.[0]?.finish_reason === "length";
     const icerik: string = typeof mesaj.content === "string" ? mesaj.content
       : Array.isArray(mesaj.content) ? mesaj.content.map((p: { text?: string }) => p?.text ?? "").join("") : "";
     const yerel: { id: string; ad: string; argumanlar: unknown }[] = (Array.isArray(mesaj.tool_calls) ? mesaj.tool_calls : [])
@@ -317,6 +369,11 @@ export async function ajanDongusu(b: BaglantiAyari, i: DonguIstegi, secenek: { s
     const metinden = yerel.length || !araclar.length ? [] : metindenCagrilar(icerik);
 
     if (!yerel.length && !metinden.length) {
+      // Token sınırında kesilen yanıt yarım bir belgedir; kabul edilmez (düşünme sınırı yediyse içerik boş da olabilir)
+      if (kesik) {
+        return bitir({ hata: `Yanıt token sınırında kesildi (${tokenSiniri ? `${tokenSiniri.toLocaleString("tr-TR")} token` : "sunucunun sınırı"}, düşünme dahil): ` +
+          "model bitmeyen bir yanıt üretiyor olabilir. Belge gerçekten uzunsa motor ayarında en_fazla_token'ı büyüt; düşünen modelde dusunme: false dene." });
+      }
       const metin = sonMetin(icerik);
       if (!metin) return bitir({ hata: "Model boş yanıt verdi" });
       return bitir({ ok: true, metin });

@@ -1,6 +1,7 @@
 node_modules/
 arayuz/dist/
 calisma/
+sinav-sonuc/
 .DS_Store
 *.log
 CLAUDE.local.md

@@ -99,6 +99,7 @@ export function adimDurumu(a: Adim): { ad: string; ton: Ton } {
     case "insana": return { ad: "sana bıraktı", ton: "dikkat" };
     case "ekip": return { ad: "ekip karar verdi", ton: "iyi" };
     case "kapsam": return { ad: "kapsam dışı", ton: "sessiz" };
+    case "not": return { ad: "küçük not", ton: "sessiz" };
     default: return { ad: d, ton: "sessiz" };
   }
 }
@@ -118,7 +119,7 @@ export function onerilenAyir(etiket: string): { metin: string; onerilen: boolean
 }
 
 /** Mevcut proje üzerinde iş: öneri kartındaki tür ve boyut. */
-export const IS_TURU: Record<string, string> = { hata: "Hata düzeltme", ozellik: "Yeni özellik", entegrasyon: "Entegrasyon" };
+export const IS_TURU: Record<string, string> = { hata: "Hata düzeltme", ozellik: "Yeni özellik", entegrasyon: "Entegrasyon", soru: "Soru" };
 export const IS_BOYUTU: Record<string, string> = { kucuk: "küçük", orta: "orta", buyuk: "büyük" };
 
 /** Aşama sonu kapıları: fikir başına seçilir, sonradan değiştirilebilir. */

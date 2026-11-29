@@ -10,7 +10,7 @@ import { akislariYukle, bosAsama } from "../src/akislar.js";
 import { kartlariYukle } from "../src/kartlar.js";
 import type { Motor } from "../src/motor.js";
 import { isCikar, isUygula, kosulTutar } from "../src/plan.js";
-import { projeEnvanteri, projeIceAl, sirDosyasiMi, testKomutuSapta, yamaOkuBeni, yamaUret, yamaYaz } from "../src/proje.js";
+import { ENVANTER_DOSYA_SINIRI, projeEnvanteri, projeIceAl, sirDosyasiMi, testKomutuSapta, yamaOkuBeni, yamaUret, yamaYaz } from "../src/proje.js";
 import type { IsKaydi } from "../src/tipler.js";
 import { BetikMotor, KOK, SahteMotor, bekle, bekliyor, dosya, geciciKok, istemi, kovanOlustur, varMi, type TestKovani } from "./yardimci/ortam.js";
 
@@ -51,6 +51,23 @@ describe("Proje içe alma", () => {
     const env = projeEnvanteri(o);
     expect(env).toContain("proje/src/");
     expect(env).toContain("UTF-8 olmayan dosyalar");
+  });
+
+  it("küçük projede envanter bütün dosyaları satır sayılarıyla listeler; büyük projede listelemez", () => {
+    const p = ornekProje();
+    const d = gecici();
+    const o = projeIceAl(p, path.join(d, "proje"), path.join(d, "asil"));
+    const env = projeEnvanteri(o);
+    expect(env).toContain("## Dosyalar\nAtıflarda bu yolları aynen kullan");
+    for (const x of o.dosyalar!) expect(env).toContain(`- proje/${x.yol}`);
+    expect(o.dosyalar!.length).toBe(o.dosya_sayisi);
+    expect(env).toMatch(/- proje\/src\/[^\n]+ \(\d+ satır\)/);
+    expect(env).not.toMatch(/logo\.png \(/);   // ikili dosyanın satır sayısı yazılmaz
+    // Sınırın üstünde liste yok (istem şişmesin)
+    const buyuk = { ...o, dosya_sayisi: ENVANTER_DOSYA_SINIRI + 1 };
+    expect(projeEnvanteri(buyuk)).not.toContain("## Dosyalar");
+    // Eski kayıtta (dosyalar alanı yok) envanter yine yazılır
+    expect(projeEnvanteri({ ...o, dosyalar: undefined })).not.toContain("## Dosyalar");
   });
 
   it("sürüm kontrolü, bağımlılık ve derleme klasörlerini, sembolik bağları ve sır dosyalarını almaz", () => {

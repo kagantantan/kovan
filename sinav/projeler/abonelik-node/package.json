@@ -1,0 +1,10 @@
+{
+  "name": "abonelik-fatura",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Uydurma örnek proje: abonelik faturalama (plan, orantılama, ek kullanım, indirim, KDV). Kovan'ın junior sınavı için.",
+  "scripts": {
+    "test": "node --test"
+  }
+}

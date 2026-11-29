@@ -60,7 +60,7 @@ describe("kovan-adr bloğu", () => {
   it("akış dosyası bilinmeyen zorunlu alanı reddeder; gerçek akışlarda teknik plan ADR ister, replatform çalışma biçimini", () => {
     const kok = geciciKok({ bozuk: "ad: B\naciklama: b\nasamalar:\n  - id: t\n    ad: T\n    ajan: mimar\n    gorev: g\n    girdiler: [fikir]\n    cikti: t\n    dogrulama:\n      - adr: { zorunlu: [hiz] }\n" });
     expect(() => akislariYukle(path.join(kok, "akislar"), kartlariYukle(path.join(kok, "ajanlar")))).toThrow(/bilinmeyen alan 'hiz'/);
-    const akislar = akislariYukle(path.join(KOK, "akislar"), kartlariYukle(path.join(KOK, "ajanlar")));
+    const akislar = akislariYukle(path.join(geciciKok(), "akislar"), kartlariYukle(path.join(KOK, "ajanlar")));   // geçici kök: ürünün akışları + test sabiti replatform
     const adr = (id: string) => akislar.get(id)!.asamalar.find((a) => a.id === "teknik-plan")?.dogrulama.find((v) => v.tip === "adr");
     expect(adr("replatform")).toMatchObject({ adr_en_az: 2, adr_zorunlu: ["calisma_bicimi"] });
     expect(adr("standart")).toMatchObject({ adr_en_az: 1, adr_zorunlu: [] });
