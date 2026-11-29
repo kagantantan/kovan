@@ -266,6 +266,7 @@ Derin planlama bilerek pahalı: kod yazılmadan önce kapsam, analiz, plan ve te
 ```
 kovan/
 ├─ Baslat.command      çift tıkla (macOS)
+├─ Baslat.cmd          çift tıkla (Windows; denenmedi)
 ├─ Ollama-Kur.command  Qwen hibrit için tek tık kurulum (macOS)
 ├─ kovan.yaml          ayarlar: mod, yerel motor, paralel iş, ajan soruları, ortak karar
 ├─ ajanlar/            13 ajan kartı (12 ekip üyesi ve Büyük Birader)
@@ -736,13 +737,29 @@ Sonraki istek için yamayı projene uygula ve aynı klasörle yeni bir iş başl
 1. Klasörü bir yere aç, ör. `~/Projeler/kovan`.
 2. `Baslat.command`'a çift tıkla. İlk seferde npm paketlerini kurar ve arayüzü derler (~1 dk); sonra tarayıcıda `http://127.0.0.1:8765` açılır.
    - macOS "doğrulanamadı" derse: **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç**. Ya da Terminal'de: `cd ~/Projeler/kovan && bash Baslat.command`
+   - Windows'ta `Baslat.cmd`'ye çift tıkla; aynı işleri yapar (bkz. [Windows](#windows)).
 3. **Yeni fikir** → "Örnekle doldur: Flora AI bakım paneli" → Akış **Tam yığın** → Mod **Deneme** → **Fikri başlat**. Token harcamadan bütün ekibi, soruları ve kararları görürsün.
    Yalın akışı denemek için "Taksit planında kalan kuruş" ya da "Merhaba dünya servisi (boş proje)", ekip akışını denemek için "Flora AI analiz kredisi" (Mini akış).
 4. Gerçek iş için mod: **Hibrit** (Ollama kuruluysa), **Hepsi Claude** ya da kod makineden çıkmamalıysa **Hepsi yerel**.
 
-**Gereksinimler:** macOS, **Node.js 20.19+ ya da 22.12+** (LTS önerilir), Claude Code (kurulu ve giriş yapılmış: Terminal'de bir kez `claude`). Hibrit için ayrıca Ollama 0.14+.
+**Gereksinimler:** macOS (Windows için bkz. [Windows](#windows)), **Node.js 20.19+ ya da 22.12+** (LTS önerilir), Claude Code (kurulu ve giriş yapılmış: Terminal'de bir kez `claude`). Hibrit için ayrıca Ollama 0.14+.
 
 Terminal'den: `npm install`, `npm run build`, `npm start` (deneme modu varsayılan olsun: `npm run deneme`).
+
+### Windows
+Kovan Windows'ta henüz denenmedi. `Baslat.cmd` kendisi bir şey kurmaz; yalnızca Windows'un kendi araçlarını (cmd, `where`, `findstr`, `start`) ve Node'u kullanır.
+
+| Gerekli | Ne için | Yoksa |
+|---|---|---|
+| Node.js 20.19+ ya da 22.12+ | Kovan'ın kendisi | Açılmaz |
+| npm paketleri (`npm ci`) | Kovan'ın kendisi; ilk açılışta indirilir | Açılmaz. Kurumda npm aynası gerekir: `npm config get registry` |
+| `bash` (Git for Windows ile gelir) | Test komutları, ajanların Bash aracı, `kovan-test.sh` | Kovan açılır; kod işlerinde testler koşmaz. Sorular (iş türü **Soru**) test koşmadığı için büyük olasılıkla çalışır (denenmedi) |
+
+- Kurum bilgisayarında bunların kurulumu BT onayı ister; Kovan kendiliğinden bir şey kurmaz, kurulumu atlatmaya çalışmaz.
+- `Baslat.cmd` Git for Windows'un bash'ini (`Program Files\Git\bin`) PATH'in önüne alır. WSL'in bash'i (`System32\bash.exe`) ayrı bir Linux'ta çalışır, Windows'taki Node'u görmeyebilir; başlatıcı bunu uyarır.
+- Dış ayar: kullanıcı klasöründeki `.kovan\kovan.yaml` varsa (`%USERPROFILE%\.kovan\kovan.yaml`) kendiliğinden okunur.
+- Komut isteminden elle: `npm ci`, `npm run build`, `npm run deneme` ya da `npm start -- --ayar "%USERPROFILE%\.kovan\kovan.yaml"`. PowerShell `npm`'i engellerse ("running scripts is disabled") cmd kullan.
+- Windows'ta farklı olanlar: klasör seçme penceresi yok (yolu elle yapıştır); işletim sistemi kasası yok (anahtar bellekte, kalıcı için `anahtar_dosyasi`); **Durdur** ve süre aşımında ajanın açtığı alt süreçler kapanmayabilir.
 
 ---
 
@@ -892,7 +909,7 @@ Dış dosyada yazdığın her üst anahtar repodaki `kovan.yaml`'ın aynı anaht
 - **Model adları:** `model` ve ajanların `yerel_model` değeri `GET /v1/models`'taki `id` ile aynı olmalı.
 
 ### Sınırlar
-- Kovan'ın çalıştığı makinede Node.js 20.19+ ya da 22.12+ ve `bash` gerekir (test betikleri ve Bash aracı). Windows'ta Git Bash ya da WSL gerekir; denenmedi.
+- Kovan'ın çalıştığı makinede Node.js 20.19+ ya da 22.12+ ve `bash` gerekir (test betikleri ve Bash aracı). Windows'ta Git for Windows'un bash'i gerekir; denenmedi (bkz. [Windows](#windows)).
 - İstekler akışsız (streaming yok). Ağ geçidi uzun yanıtları belli bir sürede kesiyorsa ajan yarıda kalır; geçidin zaman aşımını ajan sürelerine göre ayarla. Kovan'ın kendi istek sınırı `istek_sure_dk`'dır (varsayılan adım süresinin yarısı).
 - Kurum LLM'inde maliyet 0 görünür; token sayıları adım adım tutulur.
 - Kovan'ın kendi Read aracı metin dosyalarını okur. Eklerde analiz dokümanı `.docx` (HTML'e çevrilir), `.md`, `.txt`, `.html` ya da `.csv` olmalı; `.pdf`, `.xlsx` ve görseller bu motorda okunamaz.
@@ -1057,6 +1074,10 @@ Claude Code ile geliştiriyorsan proje kuralları ve yapı `CLAUDE.md`'de; kişi
 | Onaycı ufak şeyler için aşamayı durduruyor | Bu sürümde yalnızca ÖNEMLİ bulgu durdurur; KÜÇÜK bulgular not olarak geçer. Onaycı önem yazmadıysa bulgu önemli sayılır; bu tekrarlıyorsa modelin inceleme kurallarına uymadığını gösterir (küçük yerel modellerde görülür) |
 | "Hüküm (UYGUN/DIKKAT/VETO) okunamadı" (yerel ya da kurum motorunda) | Bu sürümde giderildi: hüküm modelin yazdığı JSON'daki `hukum` alanından okunur |
 | "ADR biçimi: GEÇERSİZ" | Mimar'ın `kovan-adr` bloğu eksik ya da bozuk; sistem bulguyu mimara geri gönderir, genelde bir sonraki turda düzelir. Tur sınırına gelirse bulgulardaki maddeye bak (ör. "en az iki seçenek olmalı", "'calisma_bicimi' alanında bir ADR yok") |
+| Windows: "Node.js bulunamadı" | Node.js 22 LTS gerekli; kurum bilgisayarında BT'den ya da yazılım kataloğundan iste. Kurulduysa komut isteminde `node -v` ile dene |
+| Windows: "UYARI: bash bulunamadı" | Kovan açılır; kod işlerinde testler koşmaz. Git for Windows gerekir (kurumda BT'den iste) |
+| Windows: "bulunan bash WSL'in" | WSL'in bash'i Windows'taki Node'u görmeyebilir; Git for Windows'un bash'i gerekir |
+| Windows: "Paket kurulumu başarısız" | İnternet ya da kurumun npm aynası yok. `npm config get registry` ile bak; kurumda ayna adresini BT verir |
 | "Port 8765 kullanımda" | Kovan zaten açık olabilir; değilse `kovan.yaml`'da `port`'u değiştir |
 | "Yerel hazır değil: Ollama'ya ulaşılamadı" | Ollama uygulamasını aç |
 | "Model indirilmemiş" | `Ollama-Kur.command`'ı yeniden çalıştır ya da `ollama pull qwen3-coder:30b` |
