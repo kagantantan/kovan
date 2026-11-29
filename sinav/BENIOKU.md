@@ -182,6 +182,28 @@ Kayıtlar: `sinav-sonuc/20261128-161306-cekirdek-yerel/`.
 Sınırlar gevşemedi: test alanı yine projenin tamamı olamaz, uydurma atıf yine geçmez. Bu düzeltmelerin küçük modeli iş
 kartından geçirip geçirmediği yeniden ölçülmedi.
 
+### Düzeltmelerden sonra tek bir uçtan uca koşu (2026-11-29, arayüzden, sınav dışı)
+
+Canlı Kovan'da "Proje ile çalış", boş proje, Hepsi yerel (`qwen3:8b`): küçük bir kelime sayacı (`kelimeSay`, 4 kabul
+ölçütü, `node --test`). Hakem yok; sonuç elle denendi: yama boş bir klasöre uygulanınca 4 test yeşil, elle denemeler doğru.
+
+| Aşama | Süre | Ne oldu |
+|---|---|---|
+| İş kartı | 6 dk | İlk turda geçti (düzeltmelerden önce dört görevin dördü burada takılmıştı) |
+| Kabul testi | 10 dk | Testi Jest yazımıyla yazdı (`node:test`'ten `expect`). Üretim dosyası henüz yoktu; kırmızı "dosya yok" göründü, testin kendi hatası görünmedi |
+| Kod | 96 dk, 3 tur | Kod doğruydu; kilitli test yüklenemediği için üç tur kırmızı. Yazılımcıya giden özette asıl satır (`SyntaxError`) yoktu, yalnızca `'test failed'` vardı |
+| Kabul testine dönüş (insan notuyla) | 10 dk | Test düzeldi, hemen yeşil |
+
+Toplam yaklaşık 2 saat ajan süresi; insan notu olmadan bitmezdi. Kovan tarafında görülen dört eksik düzeltildi (deneme
+motoru ve betikli testlerle sınandı, gerçek modelle yeniden koşulmadı):
+
+| Görülen | Düzeltme |
+|---|---|
+| Kırmızı özet `SyntaxError` satırını atıyordu (`\berror\b` "SyntaxError"ı tutmuyordu) | Fırlatılan hata başlığı yeriyle (dosya:satır, kaynak, `^^^`) özete girer |
+| "Aynı hata iki kez" gelmedi: imza, her turda değişen sınır ihlali notlarını da içeriyordu | İmza yalnızca denetimlerin bulgusundan çıkar; bu koşunun üç turu aynı imzayı verir |
+| Kilitli testin kendi hatası kod aşamasında üç tur yaktı | Test kendi hatasıyla yüklenemiyorsa: önce kırmızıda kırmızı geçersiz sayılır (yazarına döner); kod aşamasında döngü tur harcamadan durur, önerilen "Kabul testine geri gönder" |
+| Teslimde ne kabul edildiği ve çalıştığı görünmüyordu | Teslim özeti ve değişiklik notu: kabul ölçütleri ve son yeşil koşuda geçen testlerin adları |
+
 ## Haiku ile ölçüm (2026-11-29): 4/4
 
 Aynı 4 kolay görev, bütün ajanlar Claude'un en ucuz ve en hızlı modeliyle (Haiku), aboneliğin üzerinden, düzeltmelerden

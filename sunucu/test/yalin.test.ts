@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { akisOzeti, akislariYukle, bosAsama } from "../src/akislar.js";
-import { basarisizTestler, hataImzasi, kirmiziBulgusu, kirmiziOzeti, kirmiziTaban, yeniKirmizilar } from "../src/geri-bildirim.js";
+import { basarisizTestler, gecenTestler, hataImzasi, kirmiziBulgusu, kirmiziOzeti, kirmiziTaban, testYuklenemiyor, yeniKirmizilar } from "../src/geri-bildirim.js";
 import { kartlariYukle } from "../src/kartlar.js";
 import type { AjanCagrisi, Motor } from "../src/motor.js";
 import { testSuphesi } from "../src/orkestrator.js";
@@ -700,6 +700,152 @@ describe("Soru: kod istemeyen istek iş kartına zorlanmaz", () => {
     const fid = await k.ork.yeniFikir("", SORU, "proje", "deneme", { proje: projeKopyasi() });
     const f = await bekle(k, fid, bekliyor("ajan_sorusu"), 60_000);
     expect(f.bekleme!.sorular!.map((s) => s.baslik)).toEqual(["İş türü", "Boyut", "Test komutu", "Yazma alanı"]);
+    await k.ork.kapat();
+  });
+});
+
+// Yerel modelle ilk uçtan uca koşunun (boş proje, kelime sayacı) gösterdikleri: test Jest yazımıyla (node:test'ten expect) yazıldı;
+// kilitlenirken üretim dosyası olmadığı için bu hata görünmedi, kod aşamasında üç tur boyunca yazılımcıya yalnızca "test failed" gitti
+// (asıl satır özetten düşmüştü); sınır ihlali notları her turda değiştiği için "aynı hata iki kez" durağı gelmedi; teslimde ne
+// kabul edildiği ve çalıştığının kanıtı görünmüyordu.
+describe("Kilitli testin kendi hatası, aynı hata imzası ve teslimde kanıt", () => {
+  const YUKLENEMEYEN = ["$ node --test", "(çıkış kodu: 1)", "",
+    "file:///calisma/F-001/kod/proje/test/sayac.test.mjs:1", "import { test, expect } from 'node:test';", "               ^^^^^^",
+    "SyntaxError: The requested module 'node:test' does not provide an export named 'expect'",
+    "    at #asyncInstantiate (node:internal/modules/esm/module_job:326:21)", "    at async ModuleJob.run (node:internal/modules/esm/module_job:429:5)", "",
+    "Node.js v22.12.0", "✖ test/sayac.test.mjs (100.230125ms)", "ℹ tests 1", "ℹ pass 0", "ℹ fail 1", "ℹ duration_ms 113.440083", "",
+    "✖ failing tests:", "", "test at test/sayac.test.mjs:1:1", "✖ test/sayac.test.mjs (100.230125ms)", "  'test failed'"].join("\n");
+  const URETIM_YOK = ["Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/calisma/F-001/kod/proje/sayac.mjs' imported from /calisma/F-001/kod/proje/test/sayac.test.mjs",
+    "    at finalizeResolution (node:internal/modules/esm/resolve:271:11)", "✖ test/sayac.test.mjs (123.5ms)", "ℹ fail 1"].join("\n");
+  const TEST = ["proje/test/sayac.test.mjs"];
+
+  it("kırmızı özeti fırlatılan hatayı yeriyle verir (SyntaxError, TypeError; yalnızca 'test failed' değil)", () => {
+    const oz = kirmiziOzeti(YUKLENEMEYEN);
+    expect(oz).toContain("SyntaxError: The requested module 'node:test' does not provide an export named 'expect'");
+    expect(oz).toContain("import { test, expect } from 'node:test';\n               ^^^^^^");
+    expect(oz).not.toContain("duration_ms");
+    expect(kirmiziOzeti("  ✖ toplar\n    TypeError: Cannot read properties of undefined (reading 'x')\n")).toContain("TypeError: Cannot read properties");
+    // Aynı hata, farklı süreyle: imza aynı
+    expect(hataImzasi(kirmiziBulgusu("Testler", "node --test", YUKLENEMEYEN)))
+      .toBe(hataImzasi(kirmiziBulgusu("Testler", "node --test", YUKLENEMEYEN.replaceAll("100.230125ms", "194.27ms").replace("113.440083", "201.1"))));
+  });
+
+  it("testin kendi yükleme hatası tanınır; üretim kodundaki eksik beklenen kırmızıdır", () => {
+    expect(testYuklenemiyor(YUKLENEMEYEN, TEST)).toBe(["file:///calisma/F-001/kod/proje/test/sayac.test.mjs:1", "import { test, expect } from 'node:test';",
+      "               ^^^^^^", "SyntaxError: The requested module 'node:test' does not provide an export named 'expect'"].join("\n"));
+    // Kurulu olmayan paket, test dosyasından
+    expect(testYuklenemiyor("Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'vitest' imported from /calisma/F-001/kod/proje/test/sayac.test.mjs", TEST))
+      .toContain("Cannot find package 'vitest'");
+    // Jest biçimi: sözdizimi hatası test dosyasında
+    expect(testYuklenemiyor("    SyntaxError: /calisma/F-001/kod/proje/test/sayac.test.mjs: Unexpected token (3:5)", TEST)).toContain("Unexpected token");
+    // Beklenen kırmızılar: üretim dosyası yok, üretim modülünde ad yok, sözdizimi hatası üretim kodunda; test dosyası listede değil
+    expect(testYuklenemiyor(URETIM_YOK, TEST)).toBeNull();
+    expect(testYuklenemiyor("file:///calisma/F-001/kod/proje/test/sayac.test.mjs:2\nSyntaxError: The requested module '../sayac.mjs' does not provide an export named 'kelimeSay'", TEST)).toBeNull();
+    expect(testYuklenemiyor("file:///calisma/F-001/kod/proje/sayac.mjs:3\n  return x +;\n           ^\nSyntaxError: Unexpected token ';'", TEST)).toBeNull();
+    expect(testYuklenemiyor(YUKLENEMEYEN, ["proje/test/baska.test.mjs"])).toBeNull();
+    expect(testYuklenemiyor(YUKLENEMEYEN, [])).toBeNull();
+  });
+
+  it("geçen testlerin adları: node --test (spec ve TAP), jest/vitest; yalnızca sayı yazan koşucuda boş", () => {
+    expect(gecenTestler("✔ TS-01: kelimeSay(\"  a   b \") 2 döner (0.82025ms)\n✔ TS-02: boş metin 0 (0.05ms)\nℹ tests 2\nℹ pass 2\n"))
+      .toEqual(["TS-01: kelimeSay(\"  a   b \") 2 döner", "TS-02: boş metin 0"]);
+    expect(gecenTestler("TAP version 13\n# Subtest: toplar\nok 1 - toplar\n  ---\n  duration_ms: 0.4\n  ...\nok 2 - böler\n1..2\n# pass 2\n")).toEqual(["toplar", "böler"]);
+    expect(gecenTestler(" PASS  test/a.test.js\n  ✓ toplar (3 ms)\n  ✓ böler (1 ms)\n")).toEqual(["toplar", "böler"]);
+    expect(gecenTestler("Tests run: 4, Failures: 0, Errors: 0, Skipped: 0\nBUILD SUCCESS\n")).toEqual([]);
+  });
+
+  const kalanTesti = (c: AjanCagrisi, jestYazimi: boolean, uretim = "../../src/taksit.mjs") => yaz(c.cwd, "proje/test/kovan/kabul.test.mjs", (jestYazimi
+    ? ['import { test, expect } from "node:test";', `import { taksitPlani } from "${uretim}";`,
+      'test("kalan kuruş son taksite eklenir", () => { expect(taksitPlani(10000, 3)).toEqual([3333, 3333, 3334]); });']
+    : ['import assert from "node:assert/strict";', 'import { test } from "node:test";', `import { taksitPlani } from "${uretim}";`,
+      'test("kalan kuruş son taksite eklenir", () => { assert.deepEqual(taksitPlani(10000, 3), [3333, 3333, 3334]); });']).join("\n") + "\n");
+
+  it("önce kırmızı: test kendi hatasıyla yüklenemiyorsa kırmızı geçersizdir; kilitlenmez, test yazarına bulguyla döner", async () => {
+    let n = 0;
+    const betik = new BetikMotor("deneme", (c) => {
+      if (c.asama_id !== "kiran-test" || c.gorev_turu !== "uret") return null;
+      kalanTesti(c, ++n === 1);
+      return { metin: n === 1 ? "Kabul testi yazıldı." : "Test node:assert ile yeniden yazıldı." };
+    });
+    const k = await kovanOlustur({ motorlar: motorlar(betik) });
+    const fid = await k.ork.yeniFikir("", HATA, "is", "deneme", { proje: projeKopyasi() });
+    await bekle(k, fid, bekliyor("ajan_sorusu"));
+    k.ork.cevapla(fid, kart());
+    await bekle(k, fid, bekliyor("insan"), 60_000);
+    const adimlar = k.depo.adimlar(fid);
+    const kontrol = adimlar.filter((s) => s.asama_id === "kiran-test" && s.tip === "kontrol");
+    expect(kontrol.map((s) => s.durum)).toEqual(["kirmizi", "yesil"]);
+    expect(kontrol[0].ozet).toMatch(/^Kırmızı, ama geçersiz: test kendi hatasıyla yüklenemiyor · SyntaxError: The requested module 'node:test'/);
+    expect(kontrol[1].ozet).toMatch(/^Beklendiği gibi kırmızı/);
+    const ikinci = istemi(k, fid, adimlar.filter((s) => s.asama_id === "kiran-test" && s.tip === "uret")[1].id);
+    expect(ikinci).toContain("### Önce kırmızı: KIRMIZI, AMA GEÇERSİZ");
+    expect(ikinci).toContain("does not provide an export named 'expect'");
+    expect(adimlar.filter((s) => s.durum === "kilit")).toHaveLength(1);   // yalnızca düzeltilmiş test kilitlendi
+    await k.ork.kapat();
+  });
+
+  it("kod aşamasında kilitli test yüklenemiyorsa tur harcamadan sana çıkar; kabul testine dönüşle düzelir; teslimde ölçütler ve geçen testler", async () => {
+    // Test, henüz olmayan bir üretim dosyasını içe alır: kilitlenirken hata "dosya yok"tur (beklenen kırmızı), testin kendi hatası görünmez
+    const sayac = { test: 0, kod: 0 };
+    const betik = new BetikMotor("deneme", (c) => {
+      if (c.gorev_turu !== "uret") return null;
+      if (c.asama_id === "kiran-test") {
+        kalanTesti(c, ++sayac.test === 1, "../../src/kalan.mjs");
+        return { metin: "Kabul testi yazıldı." };
+      }
+      if (c.asama_id === "duzeltme") {
+        sayac.kod++;
+        yaz(c.cwd, "proje/src/kalan.mjs", 'export { taksitPlani } from "./taksit.mjs";\n');
+        const yol = path.join(c.cwd, "proje", "src", "taksit.mjs");
+        fs.writeFileSync(yol, fs.readFileSync(yol, "utf8").replace("  return Array.from({ length: adet }, () => taksit);",
+          "  const kalan = toplamKurus - taksit * adet;\n  return Array.from({ length: adet }, (_, i) => (i === adet - 1 ? taksit + kalan : taksit));"));
+        return { metin: "kalan.mjs eklendi; kalan kuruş son taksite ekleniyor." };
+      }
+      return null;
+    });
+    const k = await kovanOlustur({ motorlar: motorlar(betik) });
+    const fid = await k.ork.yeniFikir("", HATA, "is", "deneme", { proje: projeKopyasi() });
+    await bekle(k, fid, bekliyor("ajan_sorusu"));
+    k.ork.cevapla(fid, kart());
+    let f = await bekle(k, fid, bekliyor("tur_siniri"), 60_000);
+    expect(f.bekleme).toMatchObject({ baslik: "Kilitli test yüklenemiyor", asama_id: "duzeltme" });
+    expect(f.tur).toBe(1);
+    expect(sayac.kod).toBe(1);
+    expect(f.bekleme!.mesaj).toContain("Test kilitli olduğu için yazılımcı bunu kodla düzeltemez.");
+    expect(f.bekleme!.secenekler.map((s) => s.anahtar)).toEqual(["kabul_testine_don", "bir_tur_daha", "devam", "durdur"]);
+    expect(f.bekleme!.secenekler[0]).toMatchObject({ onerilen: true });
+    expect(f.bekleme!.detay).toMatch(/Kilitli testin hatası:\n```\n[^`]*kabul\.test\.mjs:1\n[^`]*SyntaxError: The requested module 'node:test' does not provide an export named 'expect'\n```/);
+    // Yazılımcının gördüğü bulgu da asıl satırı taşır
+    expect(f.bekleme!.detay).toContain("GÖRÜLEN (başarısız testler ve hata satırları; çıktının tamamı değil):");
+    expect(f.bekleme!.detay!.split("GÖRÜLEN")[1]).toContain("does not provide an export named 'expect'");
+
+    k.ork.kararVer(fid, "kabul_testine_don", "node:test'te expect yok; node:assert/strict kullan.");
+    f = await bekle(k, fid, bekliyor("insan"), 60_000);
+    expect(sayac).toEqual({ test: 2, kod: 1 });   // kod korunur, yeniden yazılmaz
+    const ozet = f.bekleme!.detay!;
+    expect(ozet).toContain("Kabul ölçütleri (iş kartı):\n  1. Taksitlerin toplamı her zaman toplam tutara eşittir\n  2. Bölümden kalan kuruş son taksite eklenir");
+    expect(ozet).toMatch(/Son yeşil koşuda geçen testler \(\d+\):\n(?:  ✔ .+\n)*  ✔ kalan kuruş son taksite eklenir\n/);
+    expect(dosya(k, fid, "cikti/degisiklik-notu.md")).toContain("## Son yeşil koşuda geçen testler\n\n");
+    expect(dosya(k, fid, "cikti/degisiklik-notu.md")).toContain("- ✔ `kalan kuruş son taksite eklenir`");
+    await k.ork.kapat();
+  });
+
+  it("aynı hata durağı: sınır ihlali notları her turda değişse de hata aynıysa iki turda sana çıkar", async () => {
+    let n = 0;
+    const betik = new BetikMotor("deneme", (c) => {
+      if (c.asama_id !== "duzeltme" || c.gorev_turu !== "uret") return null;
+      n++;
+      yaz(c.cwd, `proje/notlar-${n}.md`, "alan dışı\n");   // her turda başka bir alan dışı dosya: ihlal notu değişir
+      return n <= 2 ? { metin: `deneme ${n}` } : null;
+    });
+    const k = await kovanOlustur({ motorlar: motorlar(betik) });
+    const fid = await k.ork.yeniFikir("", HATA, "is", "deneme", { proje: projeKopyasi() });
+    await bekle(k, fid, bekliyor("ajan_sorusu"));
+    k.ork.cevapla(fid, kart());
+    const f = await bekle(k, fid, bekliyor("tur_siniri"), 60_000);
+    expect(f.bekleme).toMatchObject({ baslik: "Aynı hata iki kez", asama_id: "duzeltme" });
+    expect(f.tur).toBe(2);
+    expect(f.bekleme!.detay).toContain("proje/notlar-2.md (alan dışı)");
     await k.ork.kapat();
   });
 });

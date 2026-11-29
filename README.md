@@ -598,17 +598,20 @@ KAPI 2        yamayı ve kanıtı incelersin: kabul ya da notunla geri gönder
 
 ### Döngü ve çıkışlar
 
-- **Önce kırmızı.** Kabul testi bugünkü kodda başarısız olmak zorundadır; yeşilse isteneni yakalamıyordur ve geri döner.
-- **Kısa ve yapılı geri bildirim.** Kırmızı testte yazılımcıya çıktının tamamı değil, başarısız testler ve hata satırları gider: `BEKLENEN`, `GÖRÜLEN`, `KAPSAM`. Tam çıktı fikir klasöründe (`gunluk/`) durur.
+- **Önce kırmızı.** Kabul testi bugünkü kodda başarısız olmak zorundadır; yeşilse isteneni yakalamıyordur ve geri döner. Test kendi hatası yüzünden yüklenemiyorsa (test dosyasında sözdizimi hatası, `node:test`'ten `expect` gibi kütüphanede olmayan bir ad, kurulu olmayan paket) kırmızı geçersizdir: test kilitlenmez, hatayla birlikte yazarına döner. Üretim kodundaki eksik (dosya ya da ad henüz yok) beklenen kırmızıdır.
+- **Kısa ve yapılı geri bildirim.** Kırmızı testte yazılımcıya çıktının tamamı değil, başarısız testler ve hata satırları gider: `BEKLENEN`, `GÖRÜLEN`, `KAPSAM`. Fırlatılan hata (`SyntaxError`, `TypeError` ...) yeriyle birlikte gider (dosya:satır, kaynak satırı). Tam çıktı fikir klasöründe (`gunluk/`) durur.
 - **Denenenler.** Her başarısız tur `.kovan/denenenler.json` dosyasına yazılır ve sonraki turun istemine girer; ajan aynı yolu yinelemesin diye.
-- **Aynı hata iki kez.** Hata art arda iki turda aynıysa (süre, satır numarası ve geçici yollar sayılmaz) ajan ilerlemiyordur: döngü tur sınırını beklemeden durur ve denenenlerle birlikte sana gelir.
+- **Aynı hata iki kez.** Hata art arda iki turda aynıysa (süre, satır numarası ve geçici yollar sayılmaz) ajan ilerlemiyordur: döngü tur sınırını beklemeden durur ve denenenlerle birlikte sana gelir. Hata yalnızca denetimlerin bulgusundan tanınır; ajanın o turdaki sınır ihlali ya da izin reddi notları hesaba girmez.
+- **Kilitli test yüklenemiyor.** Kod aşamasında kilitli kabul testi kendi hatasıyla yüklenemiyorsa (kilitlenirken görünmemiş olabilir: üretim dosyası o gün yoktu) yazılımcı bunu düzeltemez. Döngü tur harcamadan durur; önerilen seçenek **Kabul testine geri gönder**'dir.
 - **Kilitlenirken kırmızı değildi.** "Önce kırmızı" takımın kırmızı olduğuna bakar, tek tek teste değil. Kod aşamasında kırmızı olan bir test, kabul testi kilitlenirken görülen kırmızılar arasında yoksa bulguda ayrıca gösterilir: ya değişiklik korunan bir davranışı bozmuştur ya da testin beklentisi hatalıdır. Kilitlenirken testler tek tek koşamadıysa (derleme ya da yükleme hatası) bu işaret verilmez.
 - **Test şüphesi ve kabul testine dönüş.** Yazılımcı kilitli testi değiştiremez; testin hatalı olduğunu düşünüyorsa gerekçesiyle bildirir. Bu bildirim varsa "aynı hata iki kez" (ya da tur sınırı) durağında **Kabul testine geri gönder** seçeneği gelir. Notunu yazarsın; test, notun ve yazılımcının bildirimiyle düzeltilir ve yeniden kilitlenir. Yazılan kod korunur, yalnızca testler yeniden koşar. Kilit yalnızca senin kararınla açılır.
 - **Tur sınırı.** Her aşamada 3 tur.
 
 ### Kanıt paketi
 
-Kabul kapısında yamanın yanında `cikti/degisiklik-notu.md` gelir. Bu notu ajan yazmaz; kayıtlardan derlenir: istek, iş kartı, değişen dosyalar, her denetimin son sonucu (baz çizgisi, önce kırmızı, bütün testler), tur sayıları, ajanın kendi notu, denenip işe yaramayanlar ve harcanan çağrı ile token. Amaç, senin inceleme süreni kısaltmak.
+Kabul kapısında yamanın yanında `cikti/degisiklik-notu.md` gelir. Bu notu ajan yazmaz; kayıtlardan derlenir: istek, iş kartı, değişen dosyalar, her denetimin son sonucu (baz çizgisi, önce kırmızı, bütün testler), son yeşil koşuda geçen testlerin adları, tur sayıları, ajanın kendi notu, denenip işe yaramayanlar ve harcanan çağrı ile token. Amaç, senin inceleme süreni kısaltmak.
+
+Teslim özeti neyi kabul ettiğini ve çalıştığının kanıtını yan yana gösterir: iş kartının kabul ölçütleri ve son yeşil koşuda geçen testler (✔ ad). Test koşucusu ad yazmıyorsa (Maven, Gradle) yalnızca sayılar görünür.
 
 ### Boş projeyle başlamak
 
@@ -1120,6 +1123,8 @@ Claude Code ile geliştiriyorsan proje kuralları ve yapı `CLAUDE.md`'de; kişi
 | Ajanın ne gördüğünü merak ediyorum | Zaman çizelgesinde adıma tıkla, ya da `calisma/F-xxx/gunluk/adim-N.json` |
 | Sınav: "... modunda gerçek model çağırır: token ya da saat harcar" | Deneme dışındaki modlar onay ister: komuta `--gercek` ekle. Boru hattını denemek için `--mod deneme` yeter |
 | Sınav: "Böyle bir görev yok", "Bilinmeyen beceri" ya da "Bilinmeyen hedef" | `npm run sinav -- --liste` görevleri ve becerilerini gösterir; hedef `cekirdek` ya da `bugunku` olur |
+| "Kırmızı, ama geçersiz: test kendi hatasıyla yüklenemiyor" | Kabul testi yüklenemiyor (sözdizimi, kütüphanede olmayan ad, kurulu olmayan paket); test yazarına hatayla döner, kendiliğinden düzelir. Tur sınırına gelirse test komutunu ve projede kurulu test araçlarını kontrol et |
+| "Kilitli kabul testi kendi hatası yüzünden yüklenemiyor" (başlık: Kilitli test yüklenemiyor) | Kod aşamasında kilitli test yüklenemiyor; kod bunu düzeltemez. **Kabul testine geri gönder** seç ve notuna ekrandaki hatayı yaz (ör. "node:test'te expect yok; node:assert/strict kullan"); test düzelir, kod korunur |
 | "'Kod' aynı hatayı iki tur üst üste üretti; ilerleme yok" (başlık: Aynı hata iki kez) | Yalın akışta ajan aynı kırmızı sonucu iki kez üretti. Ekranda denenenler ve son hata var: notunla **Bir tur daha** ver (ne denemesini istediğini yaz) ya da durdur. Yazılımcı kilitli testin hatalı olduğunu bildirdiyse ekranda bildirimi ve **Kabul testine geri gönder** seçeneği de vardır: testte neyin yanlış olduğunu yaz; test düzeltilir, kod korunur |
 | "Testte neyin yanlış olduğunu not olarak yaz; Test Otomasyon bu notla düzeltir." | **Kabul testine geri gönder** notsuz seçildi. Kilitli test senin gerekçenle açılır; bir cümle yeter (ör. "küçük tutarda son taksit 34 olmalı") |
 | "tur: soru yalnızca 'Proje ile çalış' akışında geçerli" | Onay kurullu proje akışında ajan işi soru saydı. Bu akışta soru türü yok; soruyu **Proje ile çalış** ile sor ya da isteği bir değişiklik olarak yaz |
@@ -1156,6 +1161,7 @@ Kullanım sütunu Claude Code'un tahminidir. Abonelikte faturalanmaz ama kullan�
 - [x] Proje ile çalış (yalın akış): iş kartı ve kabul ölçütleri, kurulsuz döngü, beklenen/görülen geri bildirim, aynı hata çıkışı, kanıt paketi, boş proje
 - [x] Junior sınavının gerçek modelle ilk ölçümü: yalın akış, Claude, 14 görev x 3 deneme (41/42)
 - [x] Ölçümün gösterdiği düzeltmeler: aynı hata durağında kabul testine geri gönderme, "kilitlenirken kırmızı değildi" işareti, soru yolu, iş kartında serbest metnin YAML'ı bozmaması, çıkış kodunu yazan test betiği
+- [x] Yerel modelle ilk uçtan uca koşunun gösterdikleri: kırmızı özette fırlatılan hata, sınır notlarından bağımsız hata imzası, testin kendi yükleme hatası (önce kırmızıda geçersiz, kod aşamasında hemen sana), teslimde kabul ölçütleri ve geçen testler
 - [x] Düzeltmelerin küçük yeniden ölçümü (8 deneme): soru yolu ve test betiği çalıştı
 - [ ] Kabul testine dönüşün gerçek modelle sınanması (kırmızı tur gerektirir; sınavda vekil kuralı ya da bilerek yanlış test)
 - [x] Daha zor sınav görevleri: yanıltıcı mevcut test, belirsiz istek, ortak yardımcı tuzağı, çok dosyalı değişiklik, belgesi koddan ayrışan soru

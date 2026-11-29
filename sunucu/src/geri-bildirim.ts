@@ -5,17 +5,28 @@
 // Aynı imza art arda iki turda gelirse ajan ilerlemiyordur; döngü tur sınırını beklemeden insana döner.
 import crypto from "node:crypto";
 
-const HATA_SATIRI = /(not ok\b|✖|✗|\bFAIL|\bfail(?:ed|ure|ures)?\b|\berror\b|\bexception\b|\bexpected\b|\bactual\b|\bassert|beklenen|g[oö]r[uü]len|ba[sş]ar[iı]s[iı]z|caused by)/i;
+// "error" ve "exception" kelime başı aramaz: SyntaxError, TypeError, NullPointerException da hata satırıdır
+const HATA_SATIRI = /(not ok\b|✖|✗|\bFAIL|\bfail(?:ed|ure|ures)?\b|error\b|exception\b|\bexpected\b|\bactual\b|\bassert|beklenen|g[oö]r[uü]len|ba[sş]ar[iı]s[iı]z|caused by)/i;
 const TEMIZ_OZET = /\bfail(?:ed|ures?)?:?\s+0\b|\b0\s+(?:failed|failures?|errors?|basarisiz|başarısız)\b|failures: 0, errors: 0/i;
 const YIGIN_SATIRI = /^\s+at\s/;
 const GURULTU = /^\s*(?:ℹ|#)\s*(?:tests|suites|pass|cancelled|skipped|todo|duration_ms)\b/i;   // koşucunun sayaç satırları
+// Fırlatılan hatanın başlığı ("SyntaxError: ...", "Error [ERR_MODULE_NOT_FOUND]: ..."); öncesindeki satırlar hatanın yeridir (dosya:satır, kaynak, ^^^)
+const FIRLATILAN = /^\s*(?:Uncaught\s+)?[A-Za-z.]*(?:Error|Exception)\b(?:\s*\[[\w-]+\])?:/;
+const TEST_SONUCU = /^\s*(?:[✔✓√✖✗✕]|not ok\b|ok\b|PASS\b|FAIL\b)/;
 
-/** Kırmızı test çıktısının kısa özeti: hata satırları ve ardından gelen dört satır (beklenen ve görülen değerler); yığın izinin gövdesi atılır. */
+/**
+ * Kırmızı test çıktısının kısa özeti: hata satırları ve ardından gelen dört satır (beklenen ve görülen değerler); fırlatılan hatanın
+ * önündeki üç satır (yeri ve kaynak satırı); yığın izinin gövdesi atılır.
+ */
 export function kirmiziOzeti(cikti: string, enFazlaSatir = 40, enFazlaKarakter = 2500): string {
   const satirlar = (cikti ?? "").split(/\r?\n/).map((s) => s.trimEnd());
   const secilen = new Set<number>();
   satirlar.forEach((s, i) => {
     if (!HATA_SATIRI.test(s) || TEMIZ_OZET.test(s)) return;
+    if (FIRLATILAN.test(s)) {
+      // Önündeki satırlar hatanın yeri (dosya:satır, kaynak, ^^^); boş satırda ya da bir test sonucunda durulur
+      for (let j = i - 1; j >= Math.max(0, i - 3) && satirlar[j].trim() && !TEST_SONUCU.test(satirlar[j]); j--) secilen.add(j);
+    }
     for (let j = i; j <= Math.min(i + 4, satirlar.length - 1); j++) secilen.add(j);
   });
   let l: string[] = [];
@@ -99,6 +110,55 @@ export function kirmiziBulgusu(ad: string, komut: string, cikti: string, yeni: s
       "bozdu ya da testin beklentisi hatalı. Hangisi olduğunu kanıtıyla yaz; test hatalıysa değiştirme, 'TEST ŞÜPHESİ:' diye bildir):",
       ...yeni.map((s) => `- ${s}`)] : []),
     "KAPSAM: yalnızca bu hatayı gider; geçen testleri ve ilgisiz kodu bozma."].join("\n");
+}
+
+const kacis = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const SOZDIZIMI = /^\s*(?:Uncaught\s+)?SyntaxError\b/;
+const EKSIK_PAKET = /Cannot find (?:package|module) '([^']+)' imported from (\S+)/;
+const EKSIK_AD = /requested module '([^']+)' does not provide an export named/;
+const goreliMi = (ad: string) => /^(?:\.{1,2}\/|\/|file:|[A-Za-z]:[\\/])/.test(ad);
+
+/**
+ * Test dosyasının kendisi yüklenemiyor mu? Sözdizimi hatası test dosyasında ya da test dosyası kurulu olmayan bir paketi
+ * ("vitest", "jest") veya bir kütüphanede olmayan bir adı (node:test'ten "expect") içe alıyor. Böyle bir kırmızıyı kod
+ * düzeltemez. Üretim kodundaki eksik (göreli içe alma: '../sayac.mjs' yok ya da 'kelimeSay'ı dışa aktarmıyor) beklenen
+ * kırmızıdır; ona dokunulmaz. Tanınmayan biçimde null döner (emin olunmayan şey söylenmez). Dönen: kanıt satırları.
+ */
+export function testYuklenemiyor(cikti: string, testDosyalari: string[]): string | null {
+  const adlar = [...new Set(testDosyalari.map((y) => y.split("/").pop() ?? "").filter(Boolean))];
+  if (!adlar.length) return null;
+  const testte = (metin: string) => adlar.some((a) => new RegExp(`(?:^|[\\s/\\\\'"\\[(])${kacis(a)}(?=$|[\\s:'")\\],])`, "m").test(metin));
+  const satirlar = (cikti ?? "").split(/\r?\n/).map((s) => s.trimEnd());
+  const kanit = (i: number) => satirlar.slice(Math.max(0, i - 3), i + 1).filter((s) => s.trim()).join("\n");
+  for (let i = 0; i < satirlar.length; i++) {
+    const s = satirlar[i];
+    const paket = EKSIK_PAKET.exec(s);
+    if (paket) {
+      if (!goreliMi(paket[1]) && testte(paket[2])) return kanit(i);
+      continue;
+    }
+    if (!SOZDIZIMI.test(s)) continue;
+    const ad = EKSIK_AD.exec(s);
+    if (ad && goreliMi(ad[1])) continue;   // üretim kodunda eksik ad: kod yazılınca geçer
+    if (testte(s) || testte(satirlar.slice(Math.max(0, i - 4), i).join("\n"))) return kanit(i);
+  }
+  return null;
+}
+
+// Tek bir testin geçtiğini söyleyen satır: node --test ve mocha (✔), jest ve vitest (✓), TAP ("ok 1 - ad"), pytest -v ("::ad PASSED")
+const GECEN_TEST = /^\s*(?:[✔✓√]\s+(.+?)|ok\s+\d+\s+-\s+(.+?)|(\S+::\S+)\s+PASSED\b.*)$/;
+const SURE = /\s*\(?\b\d+(?:[.,]\d+)?\s*(?:ms|sn|s)\b\)?\s*$/;
+
+/** Yeşil koşuda geçen testlerin adları (koşucu ad yazıyorsa; maven ve gradle gibi yalnızca sayı yazanlarda boş döner). */
+export function gecenTestler(cikti: string, enFazla = 40): string[] {
+  const l: string[] = [];
+  for (const ham of (cikti ?? "").split(/\r?\n/)) {
+    const m = GECEN_TEST.exec(ham);
+    const ad = (m?.[1] ?? m?.[2] ?? m?.[3] ?? "").replace(SURE, "").trim();
+    if (ad && !/^#/.test(ad) && !l.includes(ad)) l.push(ad);
+    if (l.length >= enFazla) break;
+  }
+  return l;
 }
 
 /** Bir turda denenen ve işe yaramayan yol; sonraki turun istemine girer ki ajan aynı yolu yinelemesin. */

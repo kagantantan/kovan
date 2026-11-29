@@ -38,7 +38,7 @@ import { IS_BOYUTLARI, IS_TURLERI, adrCikar, adrDosyaAdi, adrMarkdown, belgeButu
   KOD_IS_TURLERI, blokBul, kosulTutar, ozetCikar, planCikar } from "./plan.js";
 import { KAYNAK_KLASORU, atiflariDenetle, envanterBelgesi, kaynakIceAl } from "./kaynak.js";
 import { PROJE_KLASORU, YAMA_DOSYASI, projeEnvanteri, projeIceAl, yamaOkuBeni, yamaUret, yamaYaz } from "./proje.js";
-import { type Denenen, type KirmiziTaban, denenenlerMetni, hataImzasi, kirmiziBulgusu, kirmiziTaban, yeniKirmizilar } from "./geri-bildirim.js";
+import { type Denenen, type KirmiziTaban, denenenlerMetni, gecenTestler, hataImzasi, kirmiziBulgusu, kirmiziTaban, testYuklenemiyor, yeniKirmizilar } from "./geri-bildirim.js";
 import { KovanHatasi, altinda, atomikYaz, bekle, jsonOku, kisalt, kuyruk, simdi } from "./ortak.js";
 import { uyanikZamanlayici } from "./uyanik.js";
 
@@ -443,6 +443,8 @@ export class Orkestrator {
   private oncekiBelgeler = new Map<string, string>();
   /** Kırmızı beklenen test denetiminin son çıktısı ("fid/aşama"): onay kurulu doğru sebeple mi kırmızı diye bakar. */
   private kirmiziCiktilar = new Map<string, string>();
+  /** Bu turun doğrulamasında kilitli kabul testi kendi hatasıyla yüklenemediyse kanıtı (fid başına; döngü okuyup siler). */
+  private kilitliTestHatasi = new Map<string, string>();
   /** Cevabı beklenen konuşma çağrıları (fikir başına aynı anda tek soru). */
   private sohbetCalisan = new Set<string>();
   private surecler = new Map<string, Set<import("node:child_process").ChildProcess>>();
@@ -1278,8 +1280,22 @@ export class Orkestrator {
       const gb = [...ekBulgular, ...bulgular].join("\n\n");
       // Veto turu aşamanın kendi tur hakkından yemez
       if (vetoTuru) { this.depo.fikirGuncelle(fid, { tur: tur + 1, ek_tur: f.ek_tur + 1, faz: "uret", geri_bildirim: gb }); continue; }
-      // Yalın akış: aynı hata art arda iki turda geldiyse ajan ilerlemiyor; tur sınırını beklemeden insana döner
-      if (this.yalinMi(f) && this.denenenKaydet(fid, asama, tur, gb)) {
+      // Yalın akış: kilitli kabul testi kendi hatası yüzünden yüklenemiyorsa kod bunu düzeltemez; tur harcamadan insana döner
+      const yuklenemiyor = this.kilitliTestHatasi.get(fid);
+      this.kilitliTestHatasi.delete(fid);
+      if (this.yalinMi(f) && yuklenemiyor) {
+        this.denenenKaydet(fid, asama, tur, gb, bulgular.join("\n\n"));
+        this.depo.fikirGuncelle(fid, { faz: "uret", geri_bildirim: gb });
+        const devral = this.devralinabilir(this.depo.fikir(fid)!, asama);
+        const sec = secenekler(["kabul_testine_don", "bir_tur_daha", ...(devral ? ["claude_devral"] : []), "devam", "durdur"], "kabul_testine_don")
+          .map((x) => (x.anahtar === "kabul_testine_don" ? { ...x, aciklama: KABUL_TESTINE_DON_YALIN } : x));
+        return this.bekleyeAl(fid, asama, "tur_siniri", "Kilitli kabul testi kendi hatası yüzünden yüklenemiyor. Test kilitli olduğu için yazılımcı " +
+          "bunu kodla düzeltemez. Testi düzelttirmek için kabul testine geri gönder; notuna testte neyin yanlış olduğunu yaz.", sec,
+          ["Kilitli testin hatası:", "```", yuklenemiyor, "```", "", gb].join("\n"), { baslik: "Kilitli test yüklenemiyor" });
+      }
+      // Yalın akış: aynı hata art arda iki turda geldiyse ajan ilerlemiyor; tur sınırını beklemeden insana döner.
+      // İmza yalnızca denetimlerin bulgusundan çıkar: sınır ihlali ve izin reddi notları her turda değişir, hatayı değiştirmez.
+      if (this.yalinMi(f) && this.denenenKaydet(fid, asama, tur, gb, bulgular.join("\n\n"))) {
         this.depo.fikirGuncelle(fid, { faz: "uret", geri_bildirim: gb });
         const devral = this.devralinabilir(this.depo.fikir(fid)!, asama);
         // Yazılımcı kilitli testin hatalı olduğunu bildirdiyse meşru çıkış testi düzelttirmektir (kilit yalnızca senin kararınla açılır)
@@ -1415,11 +1431,27 @@ export class Orkestrator {
             : `Testler süre sınırında bitmedi.\n\`\`\`\n${kuyruk(cikti, 2000)}\n\`\`\``));
           return [bulgular, "ok"];
         }
+        // Test kendi hatasıyla yüklenemiyorsa kırmızı eksik kodu değil testin kendisini gösterir: kilitlenmeden test yazarına döner
+        const kendi = this.yalinMi(this.depo.fikir(fid)) ? testYuklenemiyor(cikti, this.testDosyalari(fid)) : null;
+        if (kendi) {
+          const son = this.depo.adimlar(fid).filter((s) => s.asama_id === asama.id && s.tip === "kontrol").at(-1);
+          if (son) this.depo.adimGuncelle(fid, son.id, { durum: "kirmizi", ozet: kisalt(`Kırmızı, ama geçersiz: test kendi hatasıyla yüklenemiyor · ${kendi.split("\n").at(-1)!.trim()}`, 300) });
+          bulgular.push([`### ${v.ad}: KIRMIZI, AMA GEÇERSİZ`, `Komut: \`${v.komut}\``,
+            "Test dosyası kendi hatası yüzünden yüklenemiyor; bu kırmızı eksik kodu değil testin kendisini gösteriyor:", "```", kendi, "```",
+            "BEKLENEN: test yüklenir ve çalışır; kırmızı, eksik ya da hatalı kod yüzünden gelir.",
+            "KAPSAM: testi düzelt. Projede kurulu olan test araçlarını kullan (ör. node --test için node:test ve node:assert); kurulu olmayan paket ekleme."].join("\n"));
+          return [bulgular, "ok"];
+        }
         this.kirmiziCiktilar.set(`${fid}/${asama.id}`, kuyruk(cikti, 2500));
         if (this.yalinMi(this.depo.fikir(fid))) this.kirmiziTabanYaz(fid, asama.id, kirmiziTaban(cikti));
         continue;
       }
       if (!yesil) {
+        const f1 = this.depo.fikir(fid)!;
+        if (this.yalinMi(f1) && this.kabulTestiAsamasi(f1, asama)) {
+          const kendi = testYuklenemiyor(cikti, this.testDosyalari(fid));
+          if (kendi) this.kilitliTestHatasi.set(fid, kendi);
+        }
         bulgular.push(this.yalinMi(this.depo.fikir(fid)) ? kirmiziBulgusu(v.ad, v.komut ?? "", cikti, this.kilitlenirkenKirmiziOlmayanlar(fid, asama, cikti))
           : `### ${v.ad}: KIRMIZI\nKomut: \`${v.komut}\`\n\`\`\`\n${kuyruk(cikti, 3500)}\n\`\`\``);
         return [bulgular, "ok"];   // kırmızı koda onay kurulu harcanmaz
@@ -2745,6 +2777,26 @@ export class Orkestrator {
     return yeniKirmizilar(jsonOku<Record<string, KirmiziTaban>>(this.kirmiziTabanYolu(fid), {})[test.id], cikti);
   }
 
+  /** Kabul testinin dosyaları: kilitli yollar (test betiği hariç) ve iş kartındaki test alanlarının dosyaları (kod/'a göre). */
+  private testDosyalari(fid: string): string[] {
+    const kod = path.join(this.calisma, fid, "kod");
+    const l = this.kilitOku(fid).yollar.filter((y) => y !== TEST_BETIGI);
+    for (const t of Object.values(this.isOku(fid)?.taraflar ?? {})) {
+      if (!t.test_alani) continue;
+      const tam = path.join(kod, t.test_alani);
+      if (fs.existsSync(tam) && fs.statSync(tam).isDirectory()) l.push(...this.agac(tam).map((r) => `${t.test_alani}/${r}`));
+      else l.push(t.test_alani);
+    }
+    return [...new Set(l)];
+  }
+
+  /** Son yeşil test koşusunda geçen testlerin adları (teslimde "çalışıyor mu" sorusunun cevabı; koşucu ad yazmıyorsa boş). */
+  private sonGecenTestler(fid: string): string[] {
+    const s = this.depo.adimlar(fid).filter((x) => x.tip === "kontrol" && x.durum === "yesil" && /^Yeşil\b/.test(x.ozet ?? "") && x.dosya).at(-1);
+    if (!s?.dosya) return [];
+    try { return gecenTestler(fs.readFileSync(path.join(this.calisma, fid, s.dosya), "utf8")); } catch { return []; }
+  }
+
   /** Kod yazan aşamada, Bash aracı olan ajana test betiğini koşma izni (yalnızca yalın akışta ve betik varsa). */
   private testBetigiIzni(fid: string, asama: Asama, kart: AjanKarti): string[] {
     const uygun = this.yalinMi(this.depo.fikir(fid)) && asama.calisma_dizini === "kod" && !asama.salt_okunur && kart.araclar.includes("Bash");
@@ -2776,9 +2828,9 @@ export class Orkestrator {
     return asamaId ? l.filter((x) => x.asama_id === asamaId) : l;
   }
 
-  /** Bu turun başarısız denemesini kaydeder; hata bir önceki turun hatasıyla aynıysa true döner. */
-  private denenenKaydet(fid: string, asama: Asama, tur: number, gb: string): boolean {
-    const imza = hataImzasi(gb);
+  /** Bu turun başarısız denemesini kaydeder; hata bir önceki turun hatasıyla aynıysa true döner. imzaMetni: hatayı tanıyan kısım (boşsa gb). */
+  private denenenKaydet(fid: string, asama: Asama, tur: number, gb: string, imzaMetni = ""): boolean {
+    const imza = hataImzasi(imzaMetni.trim() || gb);
     const hepsi = this.denenenler(fid);
     const asamaninki = hepsi.filter((x) => x.asama_id === asama.id);
     const onceki = asamaninki[asamaninki.length - 1];
@@ -2813,6 +2865,8 @@ export class Orkestrator {
     const son = new Map<string, string>();
     for (const s of adimlar) if (s.tip === "kontrol") son.set(`${s.asama_ad}: ${s.ajan_ad}`, s.ozet);
     if (son.size) p.push("", "## Kanıt", "", "| Denetim | Son sonuç |", "|---|---|", ...[...son.entries()].map(([ad, oz]) => `| ${ad} | ${oz.replace(/\|/g, "/").replace(/\s+/g, " ")} |`));
+    const gecen = this.sonGecenTestler(fid);
+    if (gecen.length) p.push("", "## Son yeşil koşuda geçen testler", "", ...gecen.map((t) => `- ✔ \`${t.replace(/`/g, "'")}\``));
     const turlar = asamalar.filter((a) => a.tur === "ajan" || a.tur === "kesif")
       .map((a) => [a.ad, Math.max(0, ...adimlar.filter((s) => s.asama_id === a.id && s.tip === "uret").map((s) => s.tur))] as const).filter(([, n]) => n > 0);
     if (turlar.length) p.push("", `Turlar: ${turlar.map(([ad, n]) => `${ad} ${n}`).join(", ")}.`);
@@ -3175,6 +3229,11 @@ export class Orkestrator {
     const insan = kararlar.filter((k) => k.karar_veren !== "ekip");
     if (ekip.length) { satirlar.push("Ekibin kendi aldığı kararlar:"); for (const k of ekip) satirlar.push(`  ${k.baslik}: ${k.cevap}`); }
     if (insan.length) { satirlar.push("Senin kararların:"); for (const k of insan) satirlar.push(`  ${k.baslik}: ${k.cevap}`); }
+    // Yalın akış: neyi kabul ettiğin (iş kartının ölçütleri) ve çalıştığının kanıtı (son yeşil koşuda geçen testler) yan yana
+    const kabul = this.yalinMi(this.depo.fikir(fid)) ? this.isOku(fid)?.kabul ?? [] : [];
+    if (kabul.length) { satirlar.push("Kabul ölçütleri (iş kartı):"); kabul.forEach((k, i) => satirlar.push(`  ${i + 1}. ${k}`)); }
+    const gecen = kabul.length ? this.sonGecenTestler(fid) : [];
+    if (gecen.length) { satirlar.push(`Son yeşil koşuda geçen testler (${gecen.length}):`); for (const t of gecen) satirlar.push(`  ✔ ${t}`); }
     const testler = new Map<string, string>();
     for (const s of adimlar) if (s.tip === "kontrol") testler.set(s.ajan_ad, s.ozet);
     if (testler.size) { satirlar.push("Son denetimler:"); for (const [ad, oz] of testler) satirlar.push(`  ${ad}: ${oz}`); }

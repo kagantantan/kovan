@@ -332,7 +332,7 @@ button.hucre-dugme:hover .hucre-kenar { stroke: var(--propolis-3); }
 .yuva-detay { margin: 0 0 14px; padding: 10px 14px; border-radius: var(--r-orta); background: var(--petek); border: 1px solid var(--cizgi); }
 .yuva-detay > summary { cursor: pointer; font-weight: 650; }
 .yuva-detay[open] > summary { margin-bottom: 8px; }
-.yuva-ozet { margin: 0; white-space: pre-line; color: var(--propolis-2); }
+.yuva-ozet { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--propolis-2); }   /* pre-wrap: "  a   b " gibi ölçütlerde boşluklar anlamlı */
 .yuva-alt { display: flex; align-items: center; gap: 14px; margin-top: 16px; flex-wrap: wrap; }
 .yuva .alan { margin-top: 12px; }
 
@@ -673,7 +673,7 @@ button.adim-satir:hover { background: var(--duman); }
 .yuva-birader-ad { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; font-weight: 650; color: var(--propolis-2); }
 .yuva-birader .hukum { padding-top: 6px; }
 .kapi-kisayol { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 4px; }
-.soru-ek { margin: -6px 0 10px; max-width: 72ch; font-size: 14px; line-height: 1.45; color: var(--propolis-2); }
+.soru-ek { margin: -6px 0 10px; max-width: 72ch; font-size: 14px; line-height: 1.45; color: var(--propolis-2); white-space: pre-wrap; }   /* kabul ölçütlerinde art arda boşluk korunur */
 .soru-ek:last-of-type { margin-bottom: 12px; }
 
 /* Ajanlarla konuşma */
