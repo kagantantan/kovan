@@ -26,9 +26,9 @@ import { bosAsama, tumAdimlar, type Akis, type Asama, type Dogrulayici } from ".
 import { HEDEF_YIGINLAR, MODLAR, komutOrtami, type Ayarlar, type Mod } from "./ayarlar.js";
 import type { Depo } from "./depo.js";
 import type {
-  Adim, AjanSorusu, AsamaGorunumu, Bekleme, BeklemeKaynagi, BeklemeSebebi, Cevap, DenemeKaydi, DosyaIcerigi, Fikir, FikirDetayi, FikirOzeti,
+  Adim, AjanSorusu, AsamaGorunumu, Bekleme, BeklemeKaynagi, BeklemeSebebi, Cevap, DenemeKaydi, DersAdayi, DosyaIcerigi, Fikir, FikirDetayi, FikirOzeti,
   Adr, BiraderBulgusu, BiraderDegerlendirmesi, BiraderHukmu, GelisimKarari, GelisimKaydi, GelisimOnerisi, IsBoyutu, IsKaydi, IsOnerisi, IsTuru,
-  Karar, Katilim, OnayKaydi, OnayNotu, OnayRozeti, Oy, PlanKalemi, PlanKalemiGorunumu, ProjeBilgisi, Secenek, SohbetMesaji, YamaOzeti,
+  Karar, Katilim, OnayKaydi, OnayNotu, OnayRozeti, Oy, PlanKalemi, PlanKalemiGorunumu, ProjeBilgisi, ProjeDersi, Retro, Secenek, SohbetMesaji, YamaOzeti,
 } from "./tipler.js";
 import { KATILIMLAR } from "./tipler.js";
 export type { Cevap, Karar };
@@ -40,6 +40,7 @@ import { KAYNAK_KLASORU, atiflariDenetle, envanterBelgesi, kaynakIceAl } from ".
 import { PROJE_KLASORU, YAMA_DOSYASI, denemeKopyasiAl, projeEnvanteri, projeIceAl, yamaOkuBeni, yamaUret, yamaYaz } from "./proje.js";
 import { type Denenen, type KirmiziTaban, denenenlerMetni, gecenTestler, hataImzasi, kirmiziBulgusu, kirmiziTaban, olcutKanitlari, testYuklenemiyor, yeniKirmizilar } from "./geri-bildirim.js";
 import { KovanHatasi, altinda, atomikYaz, bekle, jsonOku, kisalt, kuyruk, simdi } from "./ortak.js";
+import { NOT_BASLIGI, dersMetni, derslerBolumu, istemeGirenDersler, projeDersiEkle, projeDersiSil, projeDersleriOku, retroBelgesi, retroDerle } from "./retro.js";
 import { uyanikZamanlayici } from "./uyanik.js";
 
 /** Onaylanan ADR'lerin kod içindeki klasörü (kilitli). */
@@ -745,7 +746,7 @@ export class Orkestrator {
     // Not bağlayıcı bir karardır: yalnızca üreticiye değil, onaycılara ve sonraki bütün aşamalara "Alınan kararlar"da görünür
     if (not && secim !== "durdur") {
       this.kararlariYaz(fid, [...this.kararlar(fid), {
-        zaman: simdi(), asama_id: asama?.id ?? null, asama_ad: asama?.ad ?? null, soran: "Kovan", baslik: "Projenin sahibinin notu",
+        zaman: simdi(), asama_id: asama?.id ?? null, asama_ad: asama?.ad ?? null, soran: "Kovan", baslik: NOT_BASLIGI,
         soru: b.mesaj, cevap: not, karar_veren: "insan",
       }]);
     }
@@ -1089,6 +1090,9 @@ export class Orkestrator {
       onizlemeler: this.onizlemeler(fid),
       denemeler: this.denemeler(fid),
       dene_acik: this.deneAcik(fid),
+      retro: this.retroOku(fid),
+      ders_acik: this.dersAcik(fid),
+      proje_dersleri: this.projeDersleri(fid),
       aktif_sure_sn: Math.round(adimlar.filter((s) => s.tip !== "sistem").reduce((t, s) => t + (s.sure_sn ?? 0), 0) * 10) / 10,
       ajan_cagrisi: adimlar.filter((s) => AJAN_ADIMI.has(s.tip)).length,
       motor_cagrilari: motorCagrilari,
@@ -1219,6 +1223,7 @@ export class Orkestrator {
         if (!this.soruMu(fid)) this.yamaCikar(fid, true);
         this.depo.fikirGuncelle(fid, { durum: "tamamlandi", bitis: simdi() });
         this.sistemAdimi(fid, null, "Teslim", "tamam", "Akış tamamlandı.");
+        if (this.yalinMi(this.depo.fikir(fid))) this.retroYaz(fid, "kabul_edildi");
         return;
       }
       const asama = asamalar[idx];
@@ -1251,6 +1256,8 @@ export class Orkestrator {
 
   private async asamaYurut(fid: string, asama: Asama): Promise<Sonuc> {
     if (asama.tur === "insan") {
+      // Retro her teslimde yeniden derlenir (kayıtlardan; model yok): geri gönderme notların ders adayı olarak görünür
+      if (this.yalinMi(this.depo.fikir(fid))) this.retroYaz(fid, "teslimde");
       // Soru: kod değişmedi; teslim, keşif belgesindeki atıflı cevaptır (yama ve kanıt paketi yok)
       if (this.soruMu(fid)) {
         return this.bekleyeAl(fid, asama, "insan", SORU_KABUL_MESAJI, secenekler(["kabul", "geri_gonder", "durdur"], "kabul"), null, { baslik: "Cevap hazır" });
@@ -1829,6 +1836,8 @@ export class Orkestrator {
           `\`gradle -p ${PROJE_KLASORU} ...\`, \`npm --prefix ${PROJE_KLASORU} ...\`). Sistem aşama sonunda proje kökünde şunu koşar: \`${is.test_komutu}\``);
       }
     }
+    // Proje belleği: aynı projedeki önceki işlerden, projenin sahibinin onayladığı dersler
+    if (this.yalinMi(f) && !bos) p.push(...derslerBolumu(this.yuklenenDersler(fid)));
     return p;
   }
 
@@ -2961,6 +2970,109 @@ export class Orkestrator {
     if (!f || !this.yalinMi(f) || f.durum !== "bekliyor" || f.bekleme?.sebep !== "insan") return false;
     const is = this.isOku(fid);
     return Boolean(is && is.tur !== "soru" && this.asamalar(f)[f.asama_idx]?.tur === "insan");
+  }
+
+  // ------------------------------- retro ve dersler (yalın akış) -------------------------------
+  private retroYolu(fid: string) { return path.join(this.calisma, fid, ".kovan", "retro.json"); }
+  private yuklenenDersYolu(fid: string) { return path.join(this.calisma, fid, ".kovan", "dersler.json"); }
+
+  /** Dersin taşınacağı proje: yalın akışta, klasörüyle verilmiş proje. Boş projede taşınacak bir yer yoktur. */
+  private dersProjesi(fid: string): string | null {
+    const f = this.depo.fikir(fid);
+    return f && this.yalinMi(f) && f.proje && !f.proje.bos && f.proje.yol ? f.proje.yol : null;
+  }
+
+  /** Bu işin istemlerine giren proje dersleri: ilk istemde bellekten alınır ve işin sonuna kadar değişmez. */
+  private yuklenenDersler(fid: string): ProjeDersi[] {
+    const dosya = this.yuklenenDersYolu(fid);
+    if (fs.existsSync(dosya)) return jsonOku<ProjeDersi[]>(dosya, []);
+    const proje = this.dersProjesi(fid);
+    const dersler = proje ? istemeGirenDersler(projeDersleriOku(this.calisma, proje)) : [];
+    atomikYaz(dosya, JSON.stringify(dersler, null, 2));
+    return dersler;
+  }
+
+  private retroOku(fid: string): Retro | null {
+    return jsonOku<Retro | null>(this.retroYolu(fid), null);
+  }
+
+  /** Retroyu kayıtlardan derler ve yazar (.kovan/retro.json, belgeler/retro.md). Model çağrılmaz; önceki kararlar korunur. */
+  private retroYaz(fid: string, sonuc: Retro["sonuc"]): Retro {
+    const f = this.depo.fikir(fid)!;
+    const r = retroDerle({ fikir: f, sonuc, zaman: simdi(),
+      asamalar: this.asamalar(f).filter((a) => a.tur === "ajan" || a.tur === "kesif").map((a) => ({ id: a.id, ad: a.ad })),
+      adimlar: this.depo.adimlar(fid), kararlar: this.kararlar(fid), denenenler: this.denenenler(fid),
+      yuklenen: this.yuklenenDersler(fid), onceki: this.retroOku(fid) });
+    this.retroKaydet(fid, r);
+    return r;
+  }
+
+  private retroKaydet(fid: string, r: Retro): void {
+    atomikYaz(this.retroYolu(fid), JSON.stringify(r, null, 2));
+    atomikYaz(path.join(this.calisma, fid, "belgeler", "retro.md"), retroBelgesi(r, this.depo.fikir(fid)?.baslik ?? fid));
+  }
+
+  /** Ders, işin retrosu ve taşınacağı bir proje varken kaydedilebilir: teslim kapısında ya da iş tamamlandıktan sonra. */
+  private dersAcik(fid: string): boolean {
+    const f = this.depo.fikir(fid);
+    if (!f || !this.dersProjesi(fid) || !this.retroOku(fid)) return false;
+    return f.durum === "tamamlandi" || (f.durum === "bekliyor" && f.bekleme?.sebep === "insan" && this.asamalar(f)[f.asama_idx]?.tur === "insan");
+  }
+
+  private projeDersleri(fid: string): ProjeDersi[] {
+    const proje = this.dersProjesi(fid);
+    return proje ? projeDersleriOku(this.calisma, proje) : [];
+  }
+
+  private dersIcinHazir(fid: string): { proje: string; retro: Retro } {
+    this.fikirAl(fid);
+    const proje = this.dersProjesi(fid);
+    if (!proje) throw new KovanHatasi("Bu iş bir proje klasörüyle başlamadı; dersin taşınacağı bir proje yok.");
+    const retro = this.retroOku(fid);
+    if (!retro || !this.dersAcik(fid)) throw new KovanHatasi("Ders yalnızca teslim kapısında ya da iş tamamlandıktan sonra kaydedilebilir.");
+    return { proje, retro };
+  }
+
+  /** Ders adayı için karar: kabul edilen proje belleğine girer (metni düzeltilebilir), atılan bellekten çıkar. Kararı yalnızca insan verir. */
+  dersKarari(fid: string, adayId: string, karar: string, hamMetin?: string): Retro {
+    const { proje, retro } = this.dersIcinHazir(fid);
+    const aday = retro.adaylar.find((a) => a.id === adayId);
+    if (!aday) throw new KovanHatasi(`Böyle bir ders adayı yok: ${adayId}`);
+    if (karar !== "kabul" && karar !== "at") throw new KovanHatasi("Ders kararı 'kabul' ya da 'at' olmalı.");
+    const dersId = `${fid}/${aday.id}`;
+    if (karar === "kabul") {
+      const metin = dersMetni(hamMetin?.trim() ? hamMetin : aday.metin);
+      projeDersiEkle(this.calisma, proje, { id: dersId, metin, kanit: aday.kanit, fikir_id: fid, eklendi: simdi() });
+      Object.assign(aday, { metin, karar: "kabul" });
+    } else {
+      projeDersiSil(this.calisma, proje, dersId);
+      aday.karar = "atildi";
+    }
+    this.retroKaydet(fid, retro);
+    return retro;
+  }
+
+  /** Projenin sahibinin kendi yazdığı ders: doğrudan kabul edilmiş sayılır. */
+  dersYaz(fid: string, hamMetin: string): Retro {
+    const { proje, retro } = this.dersIcinHazir(fid);
+    const metin = dersMetni(hamMetin);
+    const aday: DersAdayi = { id: `E${retro.adaylar.filter((a) => a.kaynak === "elle").length + 1}`, metin, kanit: "Projenin sahibi yazdı", kaynak: "elle", karar: "kabul" };
+    projeDersiEkle(this.calisma, proje, { id: `${fid}/${aday.id}`, metin, kanit: aday.kanit, fikir_id: fid, eklendi: simdi() });
+    retro.adaylar.push(aday);
+    this.retroKaydet(fid, retro);
+    return retro;
+  }
+
+  /** Proje belleğinden bir dersi siler (hangi işten gelmiş olursa olsun). Bu işin adayıysa kararı "atıldı" olur. */
+  projeDersiniSil(fid: string, dersId: string): ProjeDersi[] {
+    this.fikirAl(fid);
+    const proje = this.dersProjesi(fid);
+    if (!proje) throw new KovanHatasi("Bu iş bir proje klasörüyle başlamadı; dersin taşınacağı bir proje yok.");
+    if (!projeDersiSil(this.calisma, proje, dersId)) throw new KovanHatasi(`Bu projede böyle bir ders yok: ${dersId}`);
+    const retro = this.retroOku(fid);
+    const aday = retro?.adaylar.find((a) => `${fid}/${a.id}` === dersId);
+    if (retro && aday) { aday.karar = "atildi"; this.retroKaydet(fid, retro); }
+    return projeDersleriOku(this.calisma, proje);
   }
 
   /** Kanıt paketini yeniden derler ve teslim klasörüne (cikti/) kopyalar. */

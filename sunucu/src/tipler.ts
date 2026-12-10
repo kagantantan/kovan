@@ -93,6 +93,54 @@ export interface DenemeKaydi {
 }
 
 /** Aşamanın hangi işlerde koştuğu (boş alan: her zaman). */
+/** Yalın akış, retro: bir aşamada takılınan yer (kırmızı tur, yinelenen hata, sınır ihlali). Kayıtlardan derlenir. */
+export interface RetroTakilma {
+  asama_ad: string;
+  tur: number;
+  ne: string;
+  kanit: string;
+}
+
+/** Yalın akış, retro: projenin sahibinin bir durakta yazdığı not (geri gönderme, tur sınırı). En değerli ders kaynağı. */
+export interface RetroDuzeltme {
+  zaman: string;
+  asama_ad: string | null;
+  not: string;
+}
+
+export type DersKarari = "bekliyor" | "kabul" | "atildi";
+
+/** Retrodan çıkan ders adayı. Yalnızca projenin sahibi kabul ederse proje belleğine girer. */
+export interface DersAdayi {
+  id: string;                 // N1, N2 … (nottan); E1, E2 … (elle yazılan)
+  metin: string;
+  kanit: string;
+  kaynak: "not" | "elle";
+  karar: DersKarari;
+}
+
+/** Proje belleğindeki onaylı ders: aynı projedeki sonraki işlerin istemine girer. */
+export interface ProjeDersi {
+  id: string;                 // <fikir>/<aday>, ör. F-012/N1
+  metin: string;
+  kanit: string;
+  fikir_id: string;
+  eklendi: string;
+}
+
+/** Yalın akışta işin retrosu: model yazmaz, Kovan kayıtlardan derler. */
+export interface Retro {
+  fikir_id: string;
+  zaman: string;
+  sonuc: "teslimde" | "kabul_edildi";
+  sayilar: { ajan_cagrisi: number; kirmizi_tur: number; not: number; sure_sn: number; maliyet_usd: number };
+  yuklenen_dersler: string[];   // bu işin istemlerine giren proje derslerinin kimlikleri
+  takilmalar: RetroTakilma[];
+  duzeltmeler: RetroDuzeltme[];
+  ilk_seferde: string[];        // geri dönüşsüz, tek turda biten aşamalar
+  adaylar: DersAdayi[];
+}
+
 export interface Kosul {
   boyut?: IsBoyutu[];
   taraf?: string[];
@@ -413,6 +461,9 @@ export interface FikirDetayi {
   onizlemeler: { ad: string; yol: string }[];
   denemeler: DenemeKaydi[];             // yalın akış: teslimde yaptığın denemeler
   dene_acik: boolean;                   // kabul kapısında deneme yapılabilir mi
+  retro: Retro | null;                  // yalın akış: teslim kapısında ve sonrasında işin retrosu
+  ders_acik: boolean;                   // ders kabul edilebilir mi (proje klasörüyle başlayan iş, teslim kapısında ya da tamamlanmış)
+  proje_dersleri: ProjeDersi[];         // bu projenin belleğindeki onaylı dersler (bütün işlerden)
   aktif_sure_sn: number;
   ajan_cagrisi: number;
   motor_cagrilari: Record<string, number>;

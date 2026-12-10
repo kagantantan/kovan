@@ -346,6 +346,16 @@ button.hucre-dugme:hover .hucre-kenar { stroke: var(--propolis-3); }
 .dene-rozet { font-weight: 650; color: var(--pas); }
 .dene-rozet--tamam { color: var(--yosun); }
 .dene-cikti { padding: 8px 10px; border-radius: var(--r-kucuk); background: var(--bal-acik); box-shadow: inset 0 0 0 1px var(--cizgi-2); }
+.ders-liste { list-style: none; display: flex; flex-direction: column; gap: 10px; margin: 12px 0 0; padding: 0; }
+.ders-oge { padding: 10px 12px; border-radius: var(--r-kucuk); background: var(--bal-acik); box-shadow: inset 0 0 0 1px var(--cizgi-2); }
+.ders-metin { margin: 0; overflow-wrap: anywhere; }
+.ders-kanit { margin: 4px 0 0; font-size: 13px; color: var(--propolis-2); }
+.ders-durum { font-weight: 650; color: var(--propolis-2); }
+.ders-durum--kabul { color: var(--yosun); }
+.ders-takilma { margin: 6px 0 0; padding-left: 18px; font-size: 13px; color: var(--propolis-2); }
+.ders-yeni { margin-top: 14px; }
+.ders-bellek { margin-top: 14px; }
+.ders-bellek summary { cursor: pointer; font-weight: 650; }
 
 .secenekler { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .secenekler--izgara { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }

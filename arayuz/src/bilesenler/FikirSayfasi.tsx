@@ -8,6 +8,7 @@ import { git, useYokla } from "../kullan";
 import { DosyaGorunumu } from "./DosyaGorunumu";
 import { GelisimPaneli } from "./GelisimPaneli";
 import { DenePaneli } from "./DenePaneli";
+import { DersPaneli } from "./DersPaneli";
 import { KararPaneli } from "./KararPaneli";
 import { Petek } from "./Petek";
 import { PlanTablosu } from "./PlanTablosu";
@@ -184,8 +185,14 @@ export function FikirSayfasi({ id, durum, ajanAdlari, onDegisti }: Props) {
       {f.durum === "bekliyor" && veri.bekleme && (veri.bekleme.sebep === "ajan_sorusu"
         ? <SoruPaneli key={veri.bekleme.adim_id} fikirId={id} bekleme={veri.bekleme} onBitti={bitti} />
         : <KararPaneli key={veri.bekleme.adim_id} fikirId={id} bekleme={veri.bekleme} onBitti={bitti}
-            ek={veri.dene_acik ? <DenePaneli fikirId={id} detay={veri} onBitti={() => void yenile()} /> : null} />)}
+            ek={veri.dene_acik || veri.ders_acik ? (
+              <>
+                {veri.dene_acik && <DenePaneli fikirId={id} detay={veri} onBitti={() => void yenile()} />}
+                {veri.ders_acik && <DersPaneli fikirId={id} detay={veri} onBitti={() => void yenile()} />}
+              </>
+            ) : null} />)}
       <SohbetPaneli fikirId={id} detay={veri} onBitti={bitti} />
+      {f.durum === "tamamlandi" && veri.ders_acik && <DersPaneli fikirId={id} detay={veri} onBitti={() => void yenile()} />}
       {veri.plan && <PlanTablosu plan={veri.plan} onSec={(a) => setOdak(a)} />}
       {f.durum === "tamamlandi" && f.proje && veri.yama && (
         <p className="sirada"><span className="sirada-ad">Sonraki adım</span> Yamayı projene uygula: proje kökünde <code>git apply {veri.klasor}/{veri.yama.dosya}</code>.

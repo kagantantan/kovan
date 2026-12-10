@@ -329,6 +329,13 @@ export async function kovanKur(kok: string, secenek: KurulumSecenekleri = {}): P
     ork.denemeKomutuDegistir(req.params.fid, metin(govde(req.body).komut));
     return { ok: true };
   });
+  // Retro ve dersler: aday için karar (id + kabul/at, isteğe bağlı düzeltilmiş metin) ya da projenin sahibinin kendi yazdığı ders (yalnızca metin)
+  app.post<{ Params: { fid: string } }>("/api/fikirler/:fid/dersler", async (req) => {
+    const b = govde(req.body);
+    const id = metin(b.id).trim();
+    return id ? ork.dersKarari(req.params.fid, id, metin(b.karar).trim(), b.metin === undefined ? undefined : metin(b.metin)) : ork.dersYaz(req.params.fid, metin(b.metin));
+  });
+  app.post<{ Params: { fid: string } }>("/api/fikirler/:fid/proje-dersi-sil", async (req) => ork.projeDersiniSil(req.params.fid, metin(govde(req.body).id).trim()));
   app.post<{ Params: { fid: string } }>("/api/fikirler/:fid/devam", async (req) => { ork.devamEttir(req.params.fid); return { ok: true }; });
 
   // Ajanların ürettiği kod/ altındaki dosyaları tarayıcıda açar (UX prototipi, frontend build'i).

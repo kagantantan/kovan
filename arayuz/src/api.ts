@@ -1,6 +1,6 @@
 // Kovan sunucusunun JSON API'si. Tipler sunucuyla ortak (sunucu/src/tipler.ts).
 import type {
-  AjanOzeti, AkisOzeti, BaglantiSonucu, Cevap, DenemeKaydi, DosyaIcerigi, DurumYaniti, FikirDetayi, FikirOzeti, Katilim, Mod,
+  AjanOzeti, AkisOzeti, BaglantiSonucu, Cevap, DenemeKaydi, DosyaIcerigi, DurumYaniti, FikirDetayi, FikirOzeti, Katilim, Mod, ProjeDersi, Retro,
 } from "../../sunucu/src/tipler";
 
 export type * from "../../sunucu/src/tipler";
@@ -51,6 +51,10 @@ export const api = {
   devam: (id: string) => istek<{ ok: true }>(`${yolu(id)}/devam`, {}),
   dene: (id: string, girdi: string) => istek<DenemeKaydi>(`${yolu(id)}/dene`, { girdi }),
   denemeKomutu: (id: string, komut: string) => istek<{ ok: true }>(`${yolu(id)}/deneme-komutu`, { komut }),
+  dersKarari: (id: string, aday: string, karar: "kabul" | "at", metin?: string) =>
+    istek<Retro>(`${yolu(id)}/dersler`, { id: aday, karar, ...(metin === undefined ? {} : { metin }) }),
+  dersYaz: (id: string, metin: string) => istek<Retro>(`${yolu(id)}/dersler`, { metin }),
+  projeDersiSil: (id: string, ders: string) => istek<ProjeDersi[]>(`${yolu(id)}/proje-dersi-sil`, { id: ders }),
   modDegistir: (id: string, mod: Mod) => istek<{ ok: true }>(`${yolu(id)}/mod`, { mod }),
   katilimDegistir: (id: string, katilim: Katilim) => istek<{ ok: true }>(`${yolu(id)}/katilim`, { katilim }),
   sor: (id: string, hedef: string, asama: string | null, soru: string) => istek<{ id: number }>(`${yolu(id)}/sor`, { hedef, asama, soru }),

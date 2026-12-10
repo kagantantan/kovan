@@ -287,7 +287,9 @@ kovan/
       ├─ gunluk/       her çağrının tam istemi, komutu ve ham çıktısı
       └─ .kovan/       fikir.json, adimlar.json, kararlar.json, plan.json, adr.json, gelisim.json, kilit kaydı, anlık kopya;
                        onaylar.json, birader.json, sohbet.json;
-                       mevcut proje işinde is.json (onaylanan öneri kartı), yama.json, proje-asil/ (dokunulmamış kopya)
+                       mevcut proje işinde is.json (onaylanan öneri kartı), yama.json, proje-asil/ (dokunulmamış kopya);
+                       yalın akışta retro.json (işin retrosu; okunur hali belgeler/retro.md), dersler.json (bu işe yüklenen dersler)
+   └─ .bellek/         proje belleği: onayladığın dersler, proje başına bir klasör (dersler.json); yalın akış
    └─ .cop/            silinen fikirler (F-004-20261119...); geri almak için klasörü calisma/ altına geri taşı ve Kovan'ı yeniden başlat
 ```
 
@@ -650,6 +652,21 @@ Sonuç   Çıkış kodu 0 · 0,1 sn
 
 İş yalnızca bir modülse (çalıştırılacak giriş noktası yoksa) testler ve ölçüt ↔ test eşlemesi kanıttır. Çalıştırıp görmek istiyorsan bunu isteğe yaz: "kelime sayan bir komut satırı aracı yaz: `node say.mjs` stdin'deki metnin kelime sayısını yazsın". Kart bunu kabul ölçütü ve deneme komutu yapar.
 
+### Retro ve dersler
+
+Bir işte öğrenilen şey sonraki işe taşınmazsa aynı takılma yeniden yaşanır. İş teslim kapısına geldiğinde Kovan bir **retro** derler ve teslim ekranında **Bu işten çıkan dersler** bölümünü gösterir.
+
+- **Retroyu Kovan yazar, model değil.** Kayıtlardan derlenir (`belgeler/retro.md`): kırmızı kalan turlar, üst üste gelen aynı hata, sınır ihlalleri, senin notların, ilk turda geçen aşamalar.
+- **Notların ders adayı olur.** Geri gönderirken ya da bir durakta yazdığın her not bir adaydır. Metnini tek cümlelik bir kurala çevirip kabul eder ya da atarsın. Kendi dersini de yazabilirsin.
+- **Karar yalnızca senindir.** Karar vermediğin aday hiçbir yere yazılmaz; ajan ders öneremez ve kabul edemez.
+- **Kabul edilen ders proje belleğine girer** ve aynı klasörle başlattığın sonraki işlerde her aşamanın istemine "Proje dersleri" olarak konur. Bir ders iş kartındaki kabul ölçütüyle çelişirse ölçüt geçerlidir.
+- **Başlamış iş değişmez.** Bir işe yüklenen dersler ilk istemde alınır ve iş bitene kadar aynı kalır; retroda "yüklenen dersler" olarak görünür.
+- **Geri alınır.** Kabul ettiğin dersi geri alabilir, "Bu projenin dersleri" altından herhangi bir dersi silebilirsin.
+- **Sınırlar:** ders en fazla 300 karakter; proje başına 40 ders; isteme en yeni dersler girer (toplam 2.000 karakter).
+- **Nerede durur:** `calisma/.bellek/` altında, proje başına bir klasörde. Verdiğin proje klasörüne yazılmaz, repoya girmez.
+
+Soru işinde de retro yazılır. Boş projeyle başlayan işte retro yazılır ama ders taşınmaz: bağlanacağı bir proje klasörü yoktur.
+
 ### Boş projeyle başlamak
 
 Klasör vermeden de başlayabilirsin: **Boş projeyle başla**. Küçük bir servis, modül ya da betik sıfırdan yazılır.
@@ -673,6 +690,8 @@ Klasör vermeden de başlayabilirsin: **Boş projeyle başla**. Küçük bir ser
 
 Yalın akış kurulu kaldırır, sınırları kaldırmaz. Verdiğin klasöre ve sürüm kontrolüne yazılmaz, çıktı yalnızca yamadır; yazma alanı ve kilitli testler orkestratörde denetlenir; araçlarda yol hapsi ve Bash izin kalıpları aynıdır; sır taşıyabilecek dosyalar kopyalanmaz. Tek ek izin, onayladığın test komutunu taşıyan kilitli betiği koşmaktır (`bash kovan-test.sh`). Teslimdeki deneme ajana izin vermez: onayladığın komutu Kovan, senin isteğinle, geçici bir kopyada ve anahtarsız ortamda koşar. Ayrıntı: [Sınır modeli](#sınır-modeli-katmanlı-savunma).
 
+Dersler de aynı kurala uyar: ajan ders öneremez ve kabul edemez; proje belleği verdiğin klasöre değil Kovan'ın çalışma klasörüne yazılır; ders kabul ölçütünün üstüne çıkamaz.
+
 ### Bilinen sınırlar
 
 - **Gerçek modelle bir kez ölçüldü:** [junior sınavının](#junior-sınavı) 14 görevi, üçer deneme, Claude ile; 42 denemenin 41'i geçti (ayrıntı `sinav/BENIOKU.md`, "Tam ölçüm"). Yerel ve kurum modeliyle denenmedi; onay kurullu akışla karşılaştırılmadı. Sınav bu model için kolay kaldı: sonradan eklenen 5 zor görev de ilk turda geçti. Bu Mac'teki yerel `qwen3:8b` ile 4 kolay görevin hiçbiri geçmedi; dördü de iş kartı aşamasında takıldı. Aynı görevlerin dördü de en küçük Claude modeli (Haiku) ile ilk turda geçti; Haiku 5 zor görevi de geçti. Kurumun modeliyle sonuç bilinmiyor.
@@ -683,6 +702,7 @@ Yalın akış kurulu kaldırır, sınırları kaldırmaz. Verdiğin klasöre ve 
 - **Teslimde dene yalnızca kısa komutlar içindir.** Port açan servisler (web sunucusu) ve HTML önizleme yalın akışta henüz yok. Modül işinde deneme betiği yazılmaz. Dene ve ölçüt ↔ test eşlemesi yalnızca deneme motoru ve betikli testlerle sınandı; modelin test adlarına etiketi yazıp yazmadığı ölçülmedi. Geçici kopya büyük projede yavaş olabilir; ölçülmedi.
 - **İş tek taraftadır** ve birimlere bölünmez; büyük iş için işi kendin böl.
 - **Proje her işte yeniden okunur.** Projeyi bir kez anlayıp sonraki işlerde kullanan harita henüz yok.
+- **Dersler yalnızca senin notlarından çıkar.** Kovan takılmaları retroda listeler ama onlardan ders cümlesi yazmaz; modelin önerdiği ders adayı yok. Dersin sonraki işi gerçekten iyileştirdiği ölçülmedi; aynı sorunun yinelendiğini sayan bir sayaç da yok. Yalnızca deneme motoru ve testlerle sınandı.
 
 ### Örnekle dene
 
@@ -1105,6 +1125,10 @@ Claude Code ile geliştiriyorsan proje kuralları ve yapı `CLAUDE.md`'de; kişi
 | İş kalemi tur sınırında ve yazılımcı "Test şüphesi" bildiriyor (kilitli testin kendisi hatalı) | **Kabul testine geri gönder**'i seç ve testte neyin yanlış olduğunu nota yaz. Kalemin kabul testi notla yeniden açılır, Test Otomasyon düzeltir, onay kurulu bakar, test yeniden kilitlenir; yazılan kod korunur ve iş kalemi yeniden doğrulanır. Kilitli testi elle değiştirme: Kovan geri alır |
 | "Deneme yalnızca kabul kapısında yapılabilir" | Dene, iş bitip kararını beklerken açıktır. İş sürerken ya da kabul edildikten sonra kapalıdır |
 | "Deneme komutu yok" | İş kartında deneme komutu onaylanmadı. Teslim ekranındaki Dene bölümünde komutu yaz ve kaydet |
+| "Ders yalnızca teslim kapısında ya da iş tamamlandıktan sonra kaydedilebilir" | İş sürerken retro henüz derlenmedi. Teslimi bekle |
+| "Bu iş bir proje klasörüyle başlamadı; dersin taşınacağı bir proje yok" | Boş projeyle başlayan işte proje belleği yoktur. Dersi, yamayı uyguladığın klasörle başlatacağın sonraki işte yaz |
+| "Bu projede 40 ders var" | Proje belleği dolu. Teslim ekranında "Bu projenin dersleri" altından işe yaramayanları sil |
+| "Ders tek cümlelik bir kural olmalı" | Ders boş ya da 300 karakterden uzun |
 | Dene "Süre sınırında durduruldu" | Komut 30 sn'de bitmedi. Komut girdi bekliyor olabilir (girdiyi yaz) ya da sürekli çalışan bir servis olabilir; servis denemesi henüz yok |
 | Teslim özetinde "bu ölçütü sınayan test bulunamadı" | O ölçütün etiketini (`K3` gibi) taşıyan test yok. Ölçüt test edilmemiş olabilir: notunla **Geri gönder** ya da yamayı incele |
 | "Belge bütünlüğü: GEÇERSİZ" | Ajan revizyonda belgeyi kısmen ya da baştan yazdı; önceki sürüm geri kondu, bulgu ajana döndü. Genelde sonraki turda düzelir |
@@ -1213,8 +1237,9 @@ Kullanım sütunu Claude Code'un tahminidir. Abonelikte faturalanmaz ama kullan�
 - [ ] Sınavın hedef modelle (yerel ya da kurum modeli) ölçümü; onay kurullu akışla karşılaştırma (`--hedef bugunku`); zor Java ve PL/SQL görevleri
 - [ ] Kanıt paketinde, beklentisi değişen mevcut testlerin ayrıca gösterilmesi
 - [x] Küçük modele yardım: küçük projede envanterde bütün dosyalar, örnekli ret mesajları, daha bağışlayıcı iş kartı okuyucusu, biçim kurallarının istemin sonunda olması
+- [x] Retro ve dersler (yalın akış): teslimde kayıtlardan derlenen retro, notlarından ders adayı, onayladığın dersin proje belleğiyle aynı projedeki sonraki işe taşınması
 - [ ] Bu düzeltmelerden sonra yerel modelle yeniden ölçüm
-- [ ] Proje haritası ve bellek: projeyi bir kez anla, dersleri sonraki işlere taşı; soruya atıflı cevap için ayrı yol
+- [ ] Proje haritası ve bellek: projeyi bir kez anla; takılmalardan model önerili ders adayı, dersin denetime çevrilmesi, yinelenme sayacı; soruya atıflı cevap için ayrı yol
 - [ ] Motorda kalan replatform kodunun temizlenmesi
 - [ ] Büyük Birader'in birden çok fikri birlikte izlemesi; vetolarının isabet oranı raporu
 - [ ] Sıfırdan başlangıçta da öneri kartı: Mini, Standart ve Tam yığının tek akışta birleşmesi
