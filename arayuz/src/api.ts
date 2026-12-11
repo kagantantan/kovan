@@ -1,6 +1,7 @@
 // Kovan sunucusunun JSON API'si. Tipler sunucuyla ortak (sunucu/src/tipler.ts).
 import type {
-  AjanOzeti, AkisOzeti, BaglantiSonucu, Cevap, DenemeKaydi, DosyaIcerigi, DurumYaniti, FikirDetayi, FikirOzeti, Katilim, Mod, ProjeDersi, Retro,
+  AjanOzeti, AkisOzeti, BaglantiSonucu, Cevap, DenemeKaydi, DosyaIcerigi, DurumYaniti, Fark, FikirDetayi, FikirOzeti, HaritaDurumu, IsHaritasi, Katilim, Mod,
+  ProjeDersi, ProjeHaritasi, Retro,
 } from "../../sunucu/src/tipler";
 
 export type * from "../../sunucu/src/tipler";
@@ -43,6 +44,7 @@ export const api = {
   fikirler: () => istek<FikirOzeti[]>("/api/fikirler"),
   fikir: (id: string) => istek<FikirDetayi>(yolu(id)),
   dosya: (id: string, yol: string) => istek<DosyaIcerigi>(`${yolu(id)}/dosya?yol=${encodeURIComponent(yol)}`),
+  fark: (id: string) => istek<Fark>(`${yolu(id)}/fark`),
   yeniFikir: (g: { baslik: string; metin: string; profil: string; motor: Mod; kaynaklar?: string[]; hedef_yigin?: string; proje?: string; bos_proje?: boolean; katilim?: Katilim; kapsam_disi?: string[] }) =>
     istek<{ id: string }>("/api/fikirler", g),
   karar: (id: string, secim: string, not: string, hedef?: string | null) => istek<{ ok: true }>(`${yolu(id)}/karar`, { secim, not, hedef }),
@@ -55,6 +57,12 @@ export const api = {
     istek<Retro>(`${yolu(id)}/dersler`, { id: aday, karar, ...(metin === undefined ? {} : { metin }) }),
   dersYaz: (id: string, metin: string) => istek<Retro>(`${yolu(id)}/dersler`, { metin }),
   projeDersiSil: (id: string, ders: string) => istek<ProjeDersi[]>(`${yolu(id)}/proje-dersi-sil`, { id: ders }),
+  // Proje haritası: klasör yolu adrese değil gövdeye girer
+  haritaDurumu: (klasor: string, mod: Mod) => istek<HaritaDurumu>("/api/harita/durum", { klasor, mod }),
+  haritaBaslat: (klasor: string, mod: Mod) => istek<HaritaDurumu>("/api/harita/baslat", { klasor, mod }),
+  haritaDurdur: (klasor: string) => istek<{ ok: true }>("/api/harita/durdur", { klasor }),
+  haritaOku: (klasor: string) => istek<{ harita: ProjeHaritasi | null }>("/api/harita/oku", { klasor }),
+  fikirHaritasi: (id: string) => istek<{ harita: IsHaritasi | null }>(`${yolu(id)}/harita`),
   modDegistir: (id: string, mod: Mod) => istek<{ ok: true }>(`${yolu(id)}/mod`, { mod }),
   katilimDegistir: (id: string, katilim: Katilim) => istek<{ ok: true }>(`${yolu(id)}/katilim`, { katilim }),
   sor: (id: string, hedef: string, asama: string | null, soru: string) => istek<{ id: number }>(`${yolu(id)}/sor`, { hedef, asama, soru }),

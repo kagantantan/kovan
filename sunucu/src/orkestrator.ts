@@ -26,21 +26,24 @@ import { bosAsama, tumAdimlar, type Akis, type Asama, type Dogrulayici } from ".
 import { HEDEF_YIGINLAR, MODLAR, komutOrtami, type Ayarlar, type Mod } from "./ayarlar.js";
 import type { Depo } from "./depo.js";
 import type {
-  Adim, AjanSorusu, AsamaGorunumu, Bekleme, BeklemeKaynagi, BeklemeSebebi, Cevap, DenemeKaydi, DersAdayi, DosyaIcerigi, Fikir, FikirDetayi, FikirOzeti,
+  Adim, AjanSorusu, AsamaGorunumu, Bekleme, BeklemeKaynagi, BeklemeSebebi, Cevap, DenemeKaydi, DersAdayi, DosyaIcerigi, Fark, Fikir, FikirDetayi, FikirOzeti,
+  HaritaDurumu, HaritaKosusu, IsHaritasi, ProjeHaritasi,
   Adr, BiraderBulgusu, BiraderDegerlendirmesi, BiraderHukmu, GelisimKarari, GelisimKaydi, GelisimOnerisi, IsBoyutu, IsKaydi, IsOnerisi, IsTuru,
   Karar, Katilim, OnayKaydi, OnayNotu, OnayRozeti, Oy, PlanKalemi, PlanKalemiGorunumu, ProjeBilgisi, ProjeDersi, Retro, Secenek, SohbetMesaji, YamaOzeti,
 } from "./tipler.js";
 import { KATILIMLAR } from "./tipler.js";
 export type { Cevap, Karar };
 import type { AjanKarti } from "./kartlar.js";
+import { HARITACI, dosyaOzeti, haritaBelgesi, haritaBolumu, haritaCikar, haritaOku, haritaOzeti, isHaritasiSec, projeyiTara, type HaritaCagriSonucu } from "./harita.js";
 import { BIRADER_SEMASI, KARAR_SEMASI, OY_SEMASI, jsonCikar, soruCikar, sonuc, sorulariDogrula, sureciOldur, type AjanCagrisi, type AjanSonucu, type HamSoru, type Motor } from "./motor.js";
 import { IS_BOYUTLARI, IS_TURLERI, adrCikar, adrDosyaAdi, adrMarkdown, belgeButunlugu, gelisimCikar, isCikar, isDenetle, isUygula, kalemleriGenislet,
   KOD_IS_TURLERI, blokBul, kosulTutar, ozetCikar, planCikar } from "./plan.js";
-import { KAYNAK_KLASORU, atiflariDenetle, envanterBelgesi, kaynakIceAl } from "./kaynak.js";
+import { KAYNAK_KLASORU, atiflariDenetle, envanterBelgesi, kaynakIceAl, genislet } from "./kaynak.js";
 import { PROJE_KLASORU, YAMA_DOSYASI, denemeKopyasiAl, projeEnvanteri, projeIceAl, yamaOkuBeni, yamaUret, yamaYaz } from "./proje.js";
+import { FARK_BOYUT_SINIRI, farkDerle } from "./fark.js";
 import { type Denenen, type KirmiziTaban, denenenlerMetni, gecenTestler, hataImzasi, kirmiziBulgusu, kirmiziTaban, olcutKanitlari, testYuklenemiyor, yeniKirmizilar } from "./geri-bildirim.js";
 import { KovanHatasi, altinda, atomikYaz, bekle, jsonOku, kisalt, kuyruk, simdi } from "./ortak.js";
-import { NOT_BASLIGI, dersMetni, derslerBolumu, istemeGirenDersler, projeDersiEkle, projeDersiSil, projeDersleriOku, retroBelgesi, retroDerle } from "./retro.js";
+import { NOT_BASLIGI, bellekKlasoru, dersMetni, derslerBolumu, istemeGirenDersler, projeAnahtari, projeDersiEkle, projeDersiSil, projeDersleriOku, retroBelgesi, retroDerle } from "./retro.js";
 import { uyanikZamanlayici } from "./uyanik.js";
 
 /** Onaylanan ADR'lerin kod içindeki klasörü (kilitli). */
@@ -458,6 +461,8 @@ export class Orkestrator {
   /** Cevabı beklenen konuşma çağrıları (fikir başına aynı anda tek soru). */
   private sohbetCalisan = new Set<string>();
   private surecler = new Map<string, Set<import("node:child_process").ChildProcess>>();
+  /** Süren ve son biten harita koşuları (proje anahtarına göre). Yalnızca bellekte; notlar proje belleğinde. */
+  private haritaKosulari = new Map<string, { proje: string; kosu: HaritaKosusu; ozet: Omit<HaritaDurumu, "proje" | "yazar" | "kosu">; dur: boolean }>();
   private kuyrukListe: string[] = [];
   private calisanlar = new Set<string>();
   private tekrar = new Set<string>();
@@ -500,7 +505,7 @@ export class Orkestrator {
     return this.cfg.modlar.filter((m) => m !== "claude" || this.motorlar.has("claude"));
   }
 
-  private motorSec(f: Fikir, kart: AjanKarti, asama?: Asama, uretici = false): Motor {
+  private motorSec(f: Pick<Fikir, "motor" | "istisnalar">, kart: AjanKarti, asama?: Asama, uretici = false): Motor {
     if (f.motor === "deneme") return this.motorlar.get("deneme")!;
     // Hepsi yerel: veri makineden çıkmaz. Yerel motor kaldırılmışsa buluta düşülmez, çağrı hata verir.
     if (f.motor === "yerel") return this.yerelMotor() ?? YEREL_MOTOR_YOK;
@@ -1085,6 +1090,8 @@ export class Orkestrator {
       sohbet_hedefleri: this.sohbetHedefleri(f),
       is: this.isOku(fid),
       yama: this.yamaOzeti(fid),
+      fark_acik: this.farkAcik(fid),
+      harita: this.isHaritasiOzeti(fid),
       sonraki_surum_metni: f.durum === "tamamlandi" && !f.sonraki_surum ? this.sonrakiSurumMetni(fid) || null : null,
       dosyalar: this.dosyaListesi(fid),
       onizlemeler: this.onizlemeler(fid),
@@ -1838,6 +1845,8 @@ export class Orkestrator {
     }
     // Proje belleği: aynı projedeki önceki işlerden, projenin sahibinin onayladığı dersler
     if (this.yalinMi(f) && !bos) p.push(...derslerBolumu(this.yuklenenDersler(fid)));
+    // Proje haritası: projenin dosyaları için önceden çıkarılmış notlar (varsa); isteğe en yakın dosyalar öne gelir
+    if (!bos) p.push(...haritaBolumu(this.yuklenenHarita(fid), [this.belgeOku(fid, "fikir"), ...(is?.kabul ?? [])].join("\n")));
     return p;
   }
 
@@ -3075,6 +3084,136 @@ export class Orkestrator {
     return projeDersleriOku(this.calisma, proje);
   }
 
+  // ------------------------------- proje haritası -------------------------------
+  private isHaritasiYolu(fid: string) { return path.join(this.calisma, fid, ".kovan", "harita.json"); }
+
+  /**
+   * Bu işin istemlerine giren proje haritası: ilk istemde proje belleğinden alınır ve işin sonuna kadar değişmez. Yalnızca
+   * işin başladığı kopyadaki (dokunulmamış) dosyayla özeti aynı olan notlar girer; harita yoksa null.
+   */
+  private yuklenenHarita(fid: string): IsHaritasi | null {
+    const dosya = this.isHaritasiYolu(fid);
+    if (fs.existsSync(dosya)) return jsonOku<IsHaritasi | null>(dosya, null);
+    const f = this.depo.fikir(fid);
+    const proje = f?.proje && !f.proje.bos && f.proje.yol ? f.proje.yol : null;
+    const asil = this.projeAsilYolu(fid);
+    const h = proje ? isHaritasiSec(haritaOku(this.calisma, proje), (yol) => dosyaOzeti(path.join(asil, yol))) : null;
+    atomikYaz(dosya, JSON.stringify(h, null, 2));
+    if (h) atomikYaz(path.join(this.calisma, fid, "belgeler", "proje-haritasi.md"), haritaBelgesi(h));
+    return h;
+  }
+
+  private isHaritasiOzeti(fid: string): FikirDetayi["harita"] {
+    const h = jsonOku<IsHaritasi | null>(this.isHaritasiYolu(fid), null);
+    return h ? { dosya: h.dosyalar.length, toplam: h.toplam, zaman: h.zaman } : null;
+  }
+
+  /** İşe giren haritanın notları (Proje sekmesinde dosyanın yanında gösterilir). Henüz sabitlenmediyse ya da harita yoksa null. */
+  fikirHaritasi(fid: string): IsHaritasi | null {
+    this.fikirAl(fid);
+    return jsonOku<IsHaritasi | null>(this.isHaritasiYolu(fid), null);
+  }
+
+  /** Harita için verilen klasörü doğrular ve tam yolunu döner. Klasör yalnızca okunur. */
+  private haritaKlasoru(ham: string): string {
+    if (!ham?.trim()) throw new KovanHatasi("Projenin bu makinedeki klasörünü yaz.");
+    const yol = genislet(ham);
+    if (!fs.existsSync(yol)) throw new KovanHatasi(`Proje klasörü bulunamadı: ${yol}`, 404);
+    if (!fs.statSync(yol).isDirectory()) throw new KovanHatasi(`Proje yolu bir klasör olmalı: ${yol}`);
+    const gercek = fs.realpathSync(yol);
+    const calisma = fs.realpathSync(this.calisma);
+    if (calisma === gercek || calisma.startsWith(gercek + path.sep)) {
+      throw new KovanHatasi(`Proje klasörü Kovan'ın çalışma klasörünü içeriyor: ${yol}. Yalnızca projenin kendi klasörünü ver.`);
+    }
+    return yol;
+  }
+
+  /** Seçilen modda haritayı yazacak motor ve model (Haritacı kartından). */
+  private haritaYazari(mod: string): { kart: AjanKarti; motor: Motor; model: string } {
+    if (!MODLAR.includes(mod as Mod)) throw new KovanHatasi(`Bilinmeyen mod: ${mod} (hibrit, claude, yerel ya da deneme)`);
+    if (!this.acikModlar().includes(mod as Mod)) throw new KovanHatasi(`'${mod}' modu bu kurulumda kapalı. Açık modlar: ${this.acikModlar().join(", ")}`);
+    const kart = this.kartlar.get(HARITACI);
+    if (!kart) throw new KovanHatasi(`Proje haritası için ajanlar/${HARITACI}.md gerekli; kartı geri koy.`);
+    const motor = this.motorSec({ motor: mod as Mod, istisnalar: {} }, kart);
+    return { kart, motor, model: motor.modelSec(kart) };
+  }
+
+  private haritaSuruyor(k: { kosu: HaritaKosusu } | undefined): boolean {
+    return k?.kosu.durum === "calisiyor" || k?.kosu.durum === "durduruluyor";
+  }
+
+  /** Haritanın bu klasör için durumu: kaç dosya notlu, kaçı bekliyor, güncellemek yaklaşık kaç çağrı; süren koşu varsa ilerlemesi. */
+  haritaDurumu(klasor: string, mod: string): HaritaDurumu {
+    const proje = this.haritaKlasoru(klasor);
+    const { motor, model } = this.haritaYazari(mod);
+    const yazar = { motor: motor.ad, model, yerel: motor.yerel };
+    const kayit = this.haritaKosulari.get(projeAnahtari(proje));
+    // Koşu sürerken klasör yeniden taranmaz: sayılar koşunun başındaki taramadan, ilerleme koşudan
+    if (kayit && this.haritaSuruyor(kayit)) return { ...kayit.ozet, proje, yazar, kosu: { ...kayit.kosu } };
+    return { ...haritaOzeti(projeyiTara(proje), haritaOku(this.calisma, proje)), proje, yazar, kosu: kayit ? { ...kayit.kosu } : null };
+  }
+
+  /** Projenin kayıtlı haritası (notlar ve genel bakış); yoksa null. */
+  haritaGetir(klasor: string): ProjeHaritasi | null {
+    return haritaOku(this.calisma, this.haritaKlasoru(klasor));
+  }
+
+  /**
+   * Haritayı arka planda çıkarır ya da günceller. Dosyaları Kovan okur ve isteme koyar; Haritacı'ya kartta ne yazarsa yazsın
+   * araç verilmez. Verilen klasöre yazılmaz; notlar proje belleğine (calisma/.bellek/) gider. Aynı anda tek harita koşusu.
+   */
+  async haritaBaslat(klasor: string, mod: string): Promise<HaritaDurumu> {
+    const proje = this.haritaKlasoru(klasor);
+    const anahtar = projeAnahtari(proje);
+    const { kart, motor, model } = this.haritaYazari(mod);
+    if (!(await motor.saglik(true))) throw new KovanHatasi(`'${motor.ad}' motoru hazır değil: ${motor.hata}`);
+    const suren = [...this.haritaKosulari.values()].find((k) => this.haritaSuruyor(k));
+    if (suren) {
+      throw new KovanHatasi(suren.proje === proje ? "Bu projenin haritası zaten çıkarılıyor."
+        : `Şu an başka bir projenin haritası çıkarılıyor (${suren.proje}); bitmesini bekle ya da onu durdur.`, 409);
+    }
+    const tarama = projeyiTara(proje);
+    if (!tarama.dosyalar.length) throw new KovanHatasi(`Proje klasöründe okunabilir dosya bulunamadı: ${proje}`);
+    const ozet = haritaOzeti(tarama, haritaOku(this.calisma, proje));
+    if (!ozet.bekleyen && !ozet.cagri_tahmini) throw new KovanHatasi("Harita güncel: okunacak yeni ya da değişmiş dosya yok.");
+    const kosu: HaritaKosusu = { durum: "calisiyor", mod: mod as Mod, motor: motor.ad, model, basla: simdi(), bitis: null, toplam_cagri: ozet.cagri_tahmini, biten_cagri: 0,
+      toplam_dosya: ozet.bekleyen, biten_dosya: 0, hatali_dosya: 0, son: null, mesaj: null, maliyet_usd: 0, girdi_token: 0, cikti_token: 0 };
+    const kayit = { proje, kosu, ozet, dur: false };
+    this.haritaKosulari.set(anahtar, kayit);
+    const cwd = bellekKlasoru(this.calisma, proje);   // ajanın çalışma dizini projenin kendisi değil, bellek klasörü
+    fs.mkdirSync(cwd, { recursive: true });
+    // Koşunun günlüğü: çağrı başına bir satır (hangi dosyalar, sonuç, modelin cevabı). İstem, yani dosya içeriği yazılmaz.
+    const gunluk = path.join(cwd, "harita-gunluk.jsonl");
+    fs.rmSync(gunluk, { force: true });
+    const cagir = async (istem: string, etiket: string): Promise<HaritaCagriSonucu> => {
+      const toplam = { maliyet: 0, girdi_token: 0, cikti_token: 0 };
+      let son: AjanSonucu = sonuc({ hata: "çağrı yapılmadı" });
+      for (let deneme = 1; deneme <= this.cfg.deneme_sayisi; deneme++) {
+        son = await motor.calistir({ rol: kart.id, asama_id: "harita", gorev_turu: "harita", sistem: kart.govde.trim(), istem, model, araclar: [], izinli: [], cwd,
+          sure_sn: kart.sure_dk * 60, sistem_modu: kart.sistem_promptu, butce_usd: kart.butce_usd, sema: null, efor: kart.efor, surecCb: this.surecKaydedici(`harita:${anahtar}`) });
+        toplam.maliyet += son.maliyet; toplam.girdi_token += son.girdi_token; toplam.cikti_token += son.cikti_token;
+        fs.appendFileSync(gunluk, JSON.stringify({ zaman: simdi(), etiket, deneme, ok: son.ok, hata: son.hata, sure_sn: Math.round(son.sure_sn * 100) / 100,
+          girdi_token: son.girdi_token, cikti_token: son.cikti_token, metin: son.metin.slice(0, 4000) }) + "\n", "utf8");
+        if (son.ok || son.kalici_hata || kayit.dur) break;
+        await this.tekrarOncesiBekle(motor, deneme);
+      }
+      const bos = son.ok && !son.metin.trim();
+      return { ok: son.ok && !bos, metin: son.metin, hata: bos ? "Model boş cevap döndürdü" : son.hata, kalici: son.kalici_hata, ...toplam };
+    };
+    void haritaCikar({ calisma: this.calisma, proje, kosu, cagir, durmali: () => kayit.dur, tarama });
+    return { ...ozet, proje, yazar: { motor: motor.ad, model, yerel: motor.yerel }, kosu: { ...kosu } };
+  }
+
+  /** Süren harita koşusunu durdurur; çıkan notlar kalır, sonraki koşu kaldığı yerden sürer. */
+  haritaDurdur(klasor: string): void {
+    const anahtar = projeAnahtari(this.haritaKlasoru(klasor));
+    const kayit = this.haritaKosulari.get(anahtar);
+    if (!kayit || kayit.kosu.durum !== "calisiyor") throw new KovanHatasi("Bu proje için süren bir harita koşusu yok.", 409);
+    kayit.dur = true;
+    kayit.kosu.durum = "durduruluyor";
+    for (const p of this.surecler.get(`harita:${anahtar}`) ?? []) sureciOldur(p);
+  }
+
   /** Kanıt paketini yeniden derler ve teslim klasörüne (cikti/) kopyalar. */
   private kanitPaketiTazele(fid: string): void {
     this.kanitPaketiYaz(fid);
@@ -3260,6 +3399,34 @@ export class Orkestrator {
 
   private yamaOzeti(fid: string): YamaOzeti | null {
     return jsonOku<YamaOzeti | null>(path.join(this.calisma, fid, ".kovan", "yama.json"), null);
+  }
+
+  /**
+   * Değişiklikler paneli ne zaman gösterilir: yama teslim kapısında ve iş bittikten sonra günceldir. Arada (geri gönderilen iş
+   * yeniden yazılırken, bir durakta) diskteki yama önceki teslimin halidir; güncelmiş gibi gösterilmez.
+   */
+  private farkAcik(fid: string): boolean {
+    const f = this.depo.fikir(fid);
+    if (!f?.proje || !this.yamaOzeti(fid)?.dosyalar.length) return false;
+    return f.durum === "tamamlandi" || (f.durum === "bekliyor" && f.bekleme?.sebep === "insan" && this.asamalar(f)[f.asama_idx]?.tur === "insan");
+  }
+
+  /**
+   * Yamanın ekranda satır satır gösterilen hali. Kaynak cikti/ altındaki yama dosyasıdır (projeye uygulanacak olan);
+   * ayrıca karşılaştırma yapılmaz, model çağrılmaz. Çok büyük yamanın yalnızca başı okunur.
+   */
+  fark(fid: string): Fark {
+    this.fikirAl(fid);
+    const ozet = this.yamaOzeti(fid);
+    const yol = path.join(this.calisma, fid, "cikti", YAMA_DOSYASI);
+    if (!ozet || !fs.existsSync(yol)) throw new KovanHatasi("Bu işte henüz yama yok; yama teslimde çıkar.", 404);
+    const boyut = fs.statSync(yol).size;
+    if (boyut <= FARK_BOYUT_SINIRI) return farkDerle(fs.readFileSync(yol, "utf8"), ozet);
+    const tampon = Buffer.alloc(FARK_BOYUT_SINIRI);
+    const fd = fs.openSync(yol, "r");
+    try { fs.readSync(fd, tampon, 0, FARK_BOYUT_SINIRI, 0); } finally { fs.closeSync(fd); }
+    const metin = tampon.toString("utf8");
+    return farkDerle(metin.slice(0, metin.lastIndexOf("\n") + 1), ozet, true);
   }
 
   /** Dokunulmamış kopya ile çalışma kopyasının farkını cikti/ altına yazar: yama, yamaya girmeyen dosyalar, OKU ve değişiklik notu. */

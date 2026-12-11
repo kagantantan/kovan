@@ -122,7 +122,9 @@ export function projeAnahtari(projeYolu: string): string {
   return crypto.createHash("sha256").update(yol).digest("hex").slice(0, 16);
 }
 
-const bellekDosyasi = (calisma: string, projeYolu: string) => path.join(calisma, BELLEK_KLASORU, projeAnahtari(projeYolu), "dersler.json");
+/** Projenin bellek klasörü (calisma/.bellek/<anahtar>/): dersler ve proje haritası burada durur. */
+export const bellekKlasoru = (calisma: string, projeYolu: string) => path.join(calisma, BELLEK_KLASORU, projeAnahtari(projeYolu));
+const bellekDosyasi = (calisma: string, projeYolu: string) => path.join(bellekKlasoru(calisma, projeYolu), "dersler.json");
 
 export function projeDersleriOku(calisma: string, projeYolu: string): ProjeDersi[] {
   return jsonOku<{ dersler: ProjeDersi[] }>(bellekDosyasi(calisma, projeYolu), { dersler: [] }).dersler ?? [];

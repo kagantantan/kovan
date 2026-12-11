@@ -10,7 +10,7 @@ import { KovanHatasi } from "./ortak.js";
 export const PROJE_KLASORU = "proje";
 
 /** Kopyalanmayan klasörler: sürüm kontrolü, bağımlılıklar, derleme çıktıları. Kaynak içe almadan farkı: .mvn kalır (./mvnw ona bakar). */
-const PROJE_ATLA = new Set([...ATLA_KLASOR].filter((k) => k !== ".mvn"));
+export const PROJE_ATLA = new Set([...ATLA_KLASOR].filter((k) => k !== ".mvn"));
 /** Yamaya girmeyenler: yukarıdakiler ve testlerin geride bıraktığı rapor ve önbellek klasörleri, günlük dosyaları. */
 const YAMA_ATLA = new Set([...PROJE_ATLA, "coverage", "test-results", "playwright-report", ".pytest_cache", ".cache", ".next", ".vite", ".turbo", ".parcel-cache"]);
 const YAMA_ATLA_UZANTI = new Set([".log", ".tsbuildinfo", ".pyc", ".pyo"]);

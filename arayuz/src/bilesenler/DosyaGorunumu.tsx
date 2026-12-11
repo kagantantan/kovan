@@ -1,15 +1,16 @@
 // Fikrin dosyaları: ajanların belgeleri, onay kurulu incelemeleri, kod ve karar defteri.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, onizlemeAdresi, type Adim, type FikirDetayi } from "../api";
+import { api, onizlemeAdresi, type Adim, type Fark, type FarkDosyasi, type FikirDetayi, type HaritaDosyasi, type IsHaritasi } from "../api";
 import { adimDurumu, boyut, zaman } from "../bicim";
 import { useYokla } from "../kullan";
+import { FarkListesi, FarkSayilari } from "./FarkPaneli";
 import { Markdown, type AtifTiklama } from "./Markdown";
 import { Simge } from "./Simge";
 
 type Sekme = "belgeler" | "incelemeler" | "kod" | "kaynak" | "proje" | "cikti" | "kararlar" | "adr";
 
 const BELGE_ADI: Record<string, string> = {
-  fikir: "Fikir metni", "proje-envanteri": "Proje envanteri", "kaynak-envanteri": "Kaynak envanteri", kesif: "Keşif", "mevcut-sistem": "Mevcut sistem analizi", brif: "Kapsam ve kabul paketi", analiz: "Analiz belgesi", "ux-ozeti": "UX özeti", "teknik-plan": "Teknik plan",
+  fikir: "Fikir metni", "proje-envanteri": "Proje envanteri", "proje-haritasi": "Proje haritası", "kaynak-envanteri": "Kaynak envanteri", kesif: "Keşif", "mevcut-sistem": "Mevcut sistem analizi", brif: "Kapsam ve kabul paketi", analiz: "Analiz belgesi", "ux-ozeti": "UX özeti", "teknik-plan": "Teknik plan",
   "teslim-plani": "Teslim planı", "test-senaryolari": "Test senaryoları", "test-altyapisi": "Test altyapısı", "test-ozeti": "Test özeti",
   "be-notu": "Backend notu", "fe-notu": "Frontend notu", "kiran-test": "Kıran test", "duzeltme-notu": "Düzeltme notu", birlestirme: "Birleştirme", "degisiklik-notu": "Değişiklik notu", entegrasyon: "Entegrasyon kılavuzu", teslim: "Teslim paketi",
   "gelisim-onerileri": "Gelişim önerileri", "gelisim-defteri": "Gelişim defteri", kararlar: "Kararlar", onaylar: "Onayların", "birader-defteri": "Büyük Birader'in defteri",
@@ -39,6 +40,8 @@ function incelemeCoz(yol: string) {
 interface Props {
   fikirId: string;
   detay: FikirDetayi;
+  fark: Fark | null;        // yamanın satır satır hali (yama varsa)
+  harita: IsHaritasi | null; // bu işe giren proje haritası (varsa): dosya açılınca notu gösterilir
   secili: string | null;
   onSec: (yol: string) => void;
   ajanAdlari: Map<string, string>;
@@ -46,8 +49,25 @@ interface Props {
 }
 
 type Vurgu = { yol: string; ilk: number; son: number };
+/** Açılan dosyada bu işin izleri: eklenen satırlar ve üstünden satır silinen yerler (yeni dosyanın satır numaralarıyla). */
+type Iz = { dosya: FarkDosyasi; eklenen: Set<number>; silinenUstu: Set<number>; ilk: number | null };
 
-export function DosyaGorunumu({ fikirId, detay, secili, onSec, ajanAdlari, canli }: Props) {
+function izCikar(dosya: FarkDosyasi): Iz {
+  const eklenen = new Set<number>();
+  const silinenUstu = new Set<number>();
+  for (const p of dosya.parcalar) {
+    let yeni = p.yeni_bas;
+    for (const s of p.satirlar) {
+      if (s.tur === "ekle") eklenen.add(yeni++);
+      else if (s.tur === "ayni") yeni++;
+      else if (s.tur === "sil") silinenUstu.add(yeni);
+    }
+  }
+  const hepsi = [...eklenen, ...silinenUstu];
+  return { dosya, eklenen, silinenUstu, ilk: hepsi.length ? Math.min(...hepsi) : null };
+}
+
+export function DosyaGorunumu({ fikirId, detay, fark, harita, secili, onSec, ajanAdlari, canli }: Props) {
   const projeli = Boolean(detay.fikir.proje);
   // Mevcut projede kod/proje/ dosyaları Kod değil Proje sekmesindedir
   const sekmeBul = (yol: string): Sekme | null => (projeli && yol.startsWith("kod/proje/") ? "proje" : sekmesi(yol));
@@ -63,6 +83,14 @@ export function DosyaGorunumu({ fikirId, detay, secili, onSec, ajanAdlari, canli
     if (s) setSekme(s);
   }, [secili]);
 
+  // Değişen dosya açılınca değişen satırlar işaretlenir; yalnızca yama güncelken (teslim kapısında ya da iş bitmişken)
+  const iz = useMemo(() => {
+    if (!fark || !detay.fark_acik || !secili?.startsWith("kod/proje/")) return null;
+    const d = fark.dosyalar.find((x) => `kod/proje/${x.yol}` === secili);
+    return d && !d.ayri && d.durum !== "silindi" ? izCikar(d) : null;
+  }, [fark, detay.fark_acik, secili]);
+  // Açılan proje dosyasının haritadaki notu. Not işin başındaki dosyayı anlatır; bu işte değiştiyse eskimiş olabilir
+  const notlar = useMemo(() => new Map((harita?.dosyalar ?? []).map((d) => [`kod/proje/${d.yol}`, d])), [harita]);
   const asamaAdlari = useMemo(() => new Map(detay.asamalar.map((a) => [a.id, a.ad])), [detay.asamalar]);
   const adimlar = useMemo(() => new Map<number, Adim>(detay.adimlar.map((a) => [a.id, a])), [detay.adimlar]);
   const { belgeler, incelemeler, kod, kaynak } = detay.dosyalar;
@@ -196,7 +224,7 @@ export function DosyaGorunumu({ fikirId, detay, secili, onSec, ajanAdlari, canli
                       <li key={d.yol}>
                         <button type="button" className="dosya-oge dosya-oge--kod" aria-current={secili === d.yol} onClick={() => onSec(d.yol)}>
                           {bol > 0 && <span className="dosya-klasor">{rel.slice(0, bol + 1)}</span>}
-                          <span>{rel.slice(bol + 1)}</span>
+                          <span title={notlar.get(d.yol)?.ne}>{rel.slice(bol + 1)}</span>
                           {durum && <span className={`rozet rozet--${durum === "eklendi" ? "iyi" : "dikkat"}`}>{durum === "eklendi" ? "yeni" : "değişti"}</span>}
                         </button>
                       </li>
@@ -242,7 +270,8 @@ export function DosyaGorunumu({ fikirId, detay, secili, onSec, ajanAdlari, canli
             )}
           </nav>
           <DosyaIcerigi fikirId={fikirId} yol={secili} canli={canli} onAtif={detay.dosyalar.kaynak.length || projeli ? atifAc : undefined}
-            vurgu={vurgu && vurgu.yol === secili ? vurgu : null} />
+            vurgu={vurgu && vurgu.yol === secili ? vurgu : null} iz={iz} fark={secili === detay.yama?.dosya ? fark : null}
+            not={secili ? notlar.get(secili) ?? null : null} notEski={Boolean(secili && degisen.has(secili))} />
         </div>
       )}
     </div>
@@ -250,36 +279,50 @@ export function DosyaGorunumu({ fikirId, detay, secili, onSec, ajanAdlari, canli
 }
 
 /** Satır numaralı kod; vurgu verilirse o satırlar işaretlenir ve görünür alana kaydırılır. */
-function SatirliKod({ metin, vurgu }: { metin: string; vurgu: Vurgu | null }) {
+function SatirliKod({ metin, vurgu, iz }: { metin: string; vurgu: Vurgu | null; iz?: Iz | null }) {
   const satirlar = metin.split("\n");
   if (satirlar.length > 1 && satirlar.at(-1) === "") satirlar.pop();
   const kok = useRef<HTMLOListElement>(null);
+  // Atıfla açıldıysa o satır, değilse bu işte değişen ilk satır görünür alana gelir
+  const hedef = vurgu?.ilk ?? iz?.ilk ?? null;
   useEffect(() => {
-    if (vurgu) kok.current?.querySelector(`[data-satir="${vurgu.ilk}"]`)?.scrollIntoView({ block: "center" });
-  }, [vurgu, metin]);
+    if (hedef) kok.current?.querySelector(`[data-satir="${hedef}"]`)?.scrollIntoView({ block: "center" });
+  }, [hedef, metin]);
+  const sinif = (no: number) => [
+    vurgu && no >= vurgu.ilk && no <= vurgu.son ? "satir--vurgu" : "",
+    iz?.eklenen.has(no) ? "satir--eklendi" : "",
+    iz?.silinenUstu.has(no) ? "satir--silinen-ustu" : "",
+  ].filter(Boolean).join(" ") || undefined;
   return (
     <ol className="kod kod--satirli" ref={kok} style={{ ["--hane" as string]: String(satirlar.length).length }}>
       {satirlar.map((s, i) => (
-        <li key={i} data-satir={i + 1} className={vurgu && i + 1 >= vurgu.ilk && i + 1 <= vurgu.son ? "satir--vurgu" : undefined}>{s || " "}</li>
+        <li key={i} data-satir={i + 1} className={sinif(i + 1)}>{s || " "}</li>
       ))}
     </ol>
   );
 }
 
-function DosyaIcerigi({ fikirId, yol, canli, onAtif, vurgu }: { fikirId: string; yol: string | null; canli: boolean; onAtif?: AtifTiklama; vurgu: Vurgu | null }) {
+function DosyaIcerigi({ fikirId, yol, canli, onAtif, vurgu, iz, fark, not, notEski }: {
+  fikirId: string; yol: string | null; canli: boolean; onAtif?: AtifTiklama; vurgu: Vurgu | null;
+  iz: Iz | null;            // açılan dosya bu işte değiştiyse satır izleri
+  fark: Fark | null;        // açılan dosya yamanın kendisiyse satır satır hali
+  not: HaritaDosyasi | null; // dosyanın proje haritasındaki notu
+  notEski: boolean;         // dosya bu işte değişti: not işten önceki hali anlatır
+}) {
   const { veri, hata } = useYokla(() => (yol ? api.dosya(fikirId, yol) : Promise.resolve(null)), yol && canli ? 4000 : null, `${fikirId}:${yol}`);
   if (!yol) return <div className="dosya-icerik"><p className="bos-not">Soldan bir dosya seç ya da zaman çizelgesinde bir adıma tıkla.</p></div>;
   const uzanti = yol.split(".").pop()?.toLowerCase() ?? "";
   let govde: ReactNode = <p className="bos-not">Yükleniyor...</p>;
   if (hata) govde = <p className="hata-satiri"><Simge ad="uyari" /> {hata}</p>;
   else if (veri) {
-    if (uzanti === "md") govde = <Markdown metin={veri.icerik} onAtif={onAtif} />;
+    if (fark) govde = <FarkListesi fark={fark} />;
+    else if (uzanti === "md") govde = <Markdown metin={veri.icerik} onAtif={onAtif} />;
     else if (uzanti === "json") {
       let metin = veri.icerik;
       try { metin = JSON.stringify(JSON.parse(veri.icerik), null, 2); } catch { /* olduğu gibi */ }
       govde = <pre className="kod">{metin}</pre>;
     } else if (veri.icerik.startsWith("(ikili dosya")) govde = <p className="bos-not">{veri.icerik}</p>;
-    else govde = <SatirliKod metin={veri.icerik} vurgu={vurgu} />;
+    else govde = <SatirliKod metin={veri.icerik} vurgu={vurgu} iz={iz} />;
   }
   const html = yol.startsWith("kod/") && (uzanti === "html" || uzanti === "htm");
   return (
@@ -287,10 +330,19 @@ function DosyaIcerigi({ fikirId, yol, canli, onAtif, vurgu }: { fikirId: string;
       <header className="dosya-baslik">
         <span className="dosya-yol">{yol}</span>
         {veri && <span className="dosya-boyut">{boyut(veri.boyut)}{veri.kesildi ? ", ilk 300 KB gösteriliyor" : ""}</span>}
+        {iz && <span className="dosya-boyut" title="Yeşil satırlar bu işte eklendi; kırmızı çizgi, üstünden satır silinen yeri gösterir.">bu işte <FarkSayilari eklenen={iz.dosya.eklenen} silinen={iz.dosya.silinen} /></span>}
         {html && (
           <a className="dugme dugme--ikincil dugme--kucuk" href={onizlemeAdresi(fikirId, yol)} target="_blank" rel="noopener noreferrer">
             Tarayıcıda aç <Simge ad="disari" boyut={14} />
           </a>
+        )}
+        {/* Not başlıkla birlikte sabit durur: değişen dosya açılınca içerik değişen satıra kayar */}
+        {not && (
+          <p className="dosya-not" title="Proje haritasındaki not. Bir model yazdı; yanılmış olabilir.">
+            <span className="dosya-not-ad">Haritadaki not{notEski ? " (işten önceki hali)" : ""}</span> {not.ne}
+            {not.sunar.length > 0 && <span className="dosya-not-ek"> Sunar: {not.sunar.join(", ")}.</span>}
+            {not.kullanir.length > 0 && <span className="dosya-not-ek"> Kullanır: {not.kullanir.join(", ")}.</span>}
+          </p>
         )}
       </header>
       <div className="dosya-govde">{govde}</div>

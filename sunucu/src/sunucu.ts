@@ -261,6 +261,9 @@ export async function kovanKur(kok: string, secenek: KurulumSecenekleri = {}): P
     return ork.dosyaOku(req.params.fid, req.query.yol);
   });
 
+  // Yamanın satır satır hali (eklenen, silinen); yama dosyasından okunur, komut ya da yol almaz
+  app.get<{ Params: { fid: string } }>("/api/fikirler/:fid/fark", async (req) => ork.fark(req.params.fid));
+
   app.post<{ Params: { fid: string } }>("/api/fikirler/:fid/karar", async (req) => {
     const b = govde(req.body);
     ork.kararVer(req.params.fid, metin(b.secim), metin(b.not), metin(b.hedef) || null);
@@ -337,6 +340,16 @@ export async function kovanKur(kok: string, secenek: KurulumSecenekleri = {}): P
   });
   app.post<{ Params: { fid: string } }>("/api/fikirler/:fid/proje-dersi-sil", async (req) => ork.projeDersiniSil(req.params.fid, metin(govde(req.body).id).trim()));
   app.post<{ Params: { fid: string } }>("/api/fikirler/:fid/devam", async (req) => { ork.devamEttir(req.params.fid); return { ok: true }; });
+
+  // Proje haritası: klasördeki dosyalar bir kez modele okutulur, notlar proje belleğinde durur. Klasör yalnızca okunur.
+  // Yol gövdede gelir (adres çubuğuna ve günlüğe düşmesin); koşu arka plandadır, durum uçtan yoklanır.
+  const haritaIstegi = (b: unknown) => { const g = govde(b); return { klasor: metin(g.klasor), mod: metin(g.mod) || cfg.motor }; };
+  app.post("/api/harita/durum", async (req) => { const g = haritaIstegi(req.body); return ork.haritaDurumu(g.klasor, g.mod); });
+  app.post("/api/harita/baslat", async (req) => { const g = haritaIstegi(req.body); return ork.haritaBaslat(g.klasor, g.mod); });
+  app.post("/api/harita/durdur", async (req) => { ork.haritaDurdur(haritaIstegi(req.body).klasor); return { ok: true }; });
+  app.post("/api/harita/oku", async (req) => ({ harita: ork.haritaGetir(haritaIstegi(req.body).klasor) }));
+  // İşin istemlerine giren harita (işin ilk isteminde sabitlenen notlar)
+  app.get<{ Params: { fid: string } }>("/api/fikirler/:fid/harita", async (req) => ({ harita: ork.fikirHaritasi(req.params.fid) }));
 
   // Ajanların ürettiği kod/ altındaki dosyaları tarayıcıda açar (UX prototipi, frontend build'i).
   app.get<{ Params: { fid: string; "*": string } }>("/onizle/:fid/*", async (req, reply) => {

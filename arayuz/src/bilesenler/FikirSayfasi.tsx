@@ -9,6 +9,7 @@ import { DosyaGorunumu } from "./DosyaGorunumu";
 import { GelisimPaneli } from "./GelisimPaneli";
 import { DenePaneli } from "./DenePaneli";
 import { DersPaneli } from "./DersPaneli";
+import { FarkPaneli } from "./FarkPaneli";
 import { KararPaneli } from "./KararPaneli";
 import { Petek } from "./Petek";
 import { PlanTablosu } from "./PlanTablosu";
@@ -37,6 +38,11 @@ export function FikirSayfasi({ id, durum, ajanAdlari, onDegisti }: Props) {
     setAralik(d.fikir.durum === "calisiyor" || d.fikir.durum === "sirada" || d.sohbet?.some((m) => m.durum === "bekliyor") ? 1500 : 4000);
     return d;
   }, aralik, id);
+  // Yamanın satır satır hali. Yama her teslimde yeniden yazılır; durum ya da kapı değişince yeniden istenir
+  const farkAnahtari = veri?.yama ? `${id}:fark:${veri.fikir.durum}:${veri.bekleme?.adim_id ?? ""}` : `${id}:fark:yok`;
+  const { veri: fark, hata: farkHatasi } = useYokla(() => (veri?.yama ? api.fark(id) : Promise.resolve(null)), null, farkAnahtari);
+  // Bu işe giren proje haritası (işin ilk isteminde sabitlenir; sonra değişmez)
+  const { veri: isHaritasi } = useYokla(() => (veri?.harita ? api.fikirHaritasi(id) : Promise.resolve(null)), null, `${id}:harita:${veri?.harita?.zaman ?? "yok"}`);
   const [odak, setOdak] = useState<string | null>(null);
   const [secili, setSecili] = useState<string | null>(null);
   const [eylemHatasi, setEylemHatasi] = useState<string | null>(null);
@@ -126,6 +132,14 @@ export function FikirSayfasi({ id, durum, ajanAdlari, onDegisti }: Props) {
                 : <dd>{f.proje.dosya_sayisi.toLocaleString("tr-TR")} dosya<span className="olcu-ek">, {f.proje.satir.toLocaleString("tr-TR")} satır</span></dd>}
             </div>
           )}
+          {veri.harita && (
+            <div className="olcu" title={`Ajanların istemine giren proje haritası: dosya başına kısa not. Notları bir model yazdı; ajanlar dosyayı değiştirmeden önce yine okur. ` +
+              (veri.harita.dosya < veri.harita.toplam ? `Haritadaki ${veri.harita.toplam} nottan ${veri.harita.toplam - veri.harita.dosya} tanesi dosya sonradan değiştiği için işe girmedi. ` : "") +
+              "Tamamı Belgeler sekmesinde: Proje haritası."}>
+              <dt>Harita</dt>
+              <dd>{veri.harita.dosya.toLocaleString("tr-TR")} dosya notu{veri.harita.dosya < veri.harita.toplam && <span className="olcu-ek">, {veri.harita.toplam - veri.harita.dosya} not eskimiş</span>}</dd>
+            </div>
+          )}
           {veri.is && (
             <div className="olcu" title={veri.is.tur === "soru" ? veri.is.gerekce : `${veri.is.gerekce} Test komutu: ${veri.is.test_komutu}`}>
               <dt>İş</dt>
@@ -185,13 +199,15 @@ export function FikirSayfasi({ id, durum, ajanAdlari, onDegisti }: Props) {
       {f.durum === "bekliyor" && veri.bekleme && (veri.bekleme.sebep === "ajan_sorusu"
         ? <SoruPaneli key={veri.bekleme.adim_id} fikirId={id} bekleme={veri.bekleme} onBitti={bitti} />
         : <KararPaneli key={veri.bekleme.adim_id} fikirId={id} bekleme={veri.bekleme} onBitti={bitti}
-            ek={veri.dene_acik || veri.ders_acik ? (
+            ek={veri.fark_acik || veri.dene_acik || veri.ders_acik ? (
               <>
+                {veri.fark_acik && <FarkPaneli fark={fark} hata={farkHatasi} />}
                 {veri.dene_acik && <DenePaneli fikirId={id} detay={veri} onBitti={() => void yenile()} />}
                 {veri.ders_acik && <DersPaneli fikirId={id} detay={veri} onBitti={() => void yenile()} />}
               </>
             ) : null} />)}
       <SohbetPaneli fikirId={id} detay={veri} onBitti={bitti} />
+      {f.durum === "tamamlandi" && veri.fark_acik && <FarkPaneli fark={fark} hata={farkHatasi} bitti />}
       {f.durum === "tamamlandi" && veri.ders_acik && <DersPaneli fikirId={id} detay={veri} onBitti={() => void yenile()} />}
       {veri.plan && <PlanTablosu plan={veri.plan} onSec={(a) => setOdak(a)} />}
       {f.durum === "tamamlandi" && f.proje && veri.yama && (
@@ -207,7 +223,7 @@ export function FikirSayfasi({ id, durum, ajanAdlari, onDegisti }: Props) {
             seciliDosya={seciliDosya} onDosya={setSecili} />
         </section>
         <section className="panel panel--dosyalar" aria-label="Dosyalar">
-          <DosyaGorunumu fikirId={id} detay={veri} secili={seciliDosya} onSec={setSecili} ajanAdlari={ajanAdlari} canli={calisan} />
+          <DosyaGorunumu fikirId={id} detay={veri} fark={fark} harita={isHaritasi?.harita ?? null} secili={seciliDosya} onSec={setSecili} ajanAdlari={ajanAdlari} canli={calisan} />
         </section>
       </div>
     </div>

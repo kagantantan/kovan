@@ -101,6 +101,8 @@ Kovan tek bir Node.js sürecidir (TypeScript, `tsx` ile derlemeden çalışır).
 | `sunucu/src/uyumlu.ts`, `sunucu/src/ajan/` | OpenAI uyumlu motor (kurum içi LLM) ve Kovan'ın kendi ajan döngüsü: araçlar (Read, Write, Edit, MultiEdit, Glob, Grep, Bash), yol hapsi, komut izinleri, Qwen'in metin biçimindeki araç çağrıları; her çağrı ayrı süreçte |
 | `sunucu/src/kaynak.ts` | Ekleri içe alır (kopya, atlananlar, Word → HTML, Windows-1254/UTF-16 → UTF-8, zip, sınırlar), kaynak envanteri, kod atıfları denetimi |
 | `sunucu/src/geri-bildirim.ts` | Yalın akışın döngüsü: kırmızı testten kısa özet (görülen), aynı hatayı tanıyan imza, beklenen/görülen bulgusu, denenenler |
+| `sunucu/src/fark.ts` | Yamanın ekranda satır satır gösterilen hali (eklenen, silinen, satır numaraları); yama dosyasından okunur, model çağrılmaz |
+| `sunucu/src/harita.ts` | [Proje haritası](#proje-haritası): klasörün taranması, dosyaların pakete ve bölüme ayrılması, not istemleri ve cevabın okunması, kaldığı yerden süren koşu, işin istemine giren bölüm |
 | `sunucu/src/sinav.ts`, `sinav-kos.ts` | [Junior sınavı](#junior-sınavı): görevler, hakem, koşucu, rapor |
 | `sunucu/src/plan.ts` | `kovan-plan` ve `kovan-gelisim` bloklarını okur ve denetler; kalem şablonunu her kalem için somut aşamalara açar |
 | `sunucu/src/motor.ts` | Motorlar. `ClaudeMotoru` (abonelik), `OllamaMotoru` (aynı harness + yerel model), `DenemeMotoru` (token harcamaz). `claude --help`'ten bayrak tespiti, JSON çözümleme, kalıcı/geçici hata ayrımı, soru bloğu ayrıştırma |
@@ -252,6 +254,7 @@ Derin planlama bilerek pahalı: kod yazılmadan önce kapsam, analiz, plan ve te
 | **Önce kırmızı** | `beklenen: kirmizi` | Yeni test, kod yazılmadan önce başarısız olmalı; geçiyorsa isteneni yakalamıyordur ve onay kuruluna gitmeden yazara döner |
 | **Test betiği** | kilit + tek izin | Yalın akışta onayladığın test komutu kilitli `kod/kovan-test.sh` betiğine yazılır; ajan kartındaki izinlere ek olarak yalnızca `bash kovan-test.sh` koşabilir. Betiği değiştirirse geri alınır ve ihlal kaydedilir; hükmü yine Kovan'ın kendi koşusu verir |
 | **Projeye dokunmama** | kopya + yama | Verdiğin klasöre ve sürüm kontrolüne yazılmaz; sır taşıyabilecek dosyalar (`.env`, anahtar, sertifika) kopyalanmaz |
+| **Proje haritası** | araçsız çağrı + proje belleği | Haritayı yazan ajana araç verilmez: dosyaları Kovan okur ve istemine koyar. Verdiğin klasöre yazılmaz, sır taşıyabilecek dosyalar okunmaz. Notlar isteme "bir model yazdı, kanıt değil" uyarısıyla girer ve kabul ölçütünün üstüne çıkamaz |
 | **Hepsi yerel** | motor seçimi | Oylar ve onaylar dahil hiçbir çağrı buluta gitmez; yerel motor yoksa iş durur, Claude'a düşülmez |
 | **Kurum LLM'inde araçlar** | Kovan'ın ajan döngüsü | Yollar çalışma dizinine hapsedilir (`..`, mutlak yol, sembolik bağ); Bash yalnızca kartın izinli kalıplarına uyan komutları çalıştırır, `$( )` reddedilir; API anahtarı istemde, günlükte, Bash'in ortamında ve Kovan'ın koşturduğu komutların (test komutu, teslimdeki deneme) ortamında yok |
 | **Anahtarsız ortam** | motorlar + orkestratör | Kurum LLM'inin anahtarını taşıyan değişkenler (`KOVAN_LLM_ANAHTAR`, ayardaki `anahtar_degiskeni`) ajanın yazdığı kodu çalıştıran hiçbir sürece geçmez: Kovan'ın ajan döngüsündeki Bash, test komutu, teslimdeki deneme ve `claude` CLI'ını başlatan Claude ve Ollama motorları (hibrit kurulumda) |
@@ -270,7 +273,7 @@ kovan/
 ├─ Baslat.cmd          çift tıkla (Windows; denenmedi)
 ├─ Ollama-Kur.command  Qwen hibrit için tek tık kurulum (macOS)
 ├─ kovan.yaml          ayarlar: mod, yerel motor, paralel iş, ajan soruları, ortak karar
-├─ ajanlar/            13 ajan kartı (12 ekip üyesi ve Büyük Birader)
+├─ ajanlar/            14 ajan kartı (12 ekip üyesi, Büyük Birader ve Haritacı)
 ├─ akislar/            is (Proje ile çalış), mini, standart, tam-yigin, proje
 ├─ ornekler/           proje-ornek: küçük, bilerek hatalı bir proje; reeskont-eski: kurgusal bir PL/SQL eski sistem (sınavın soru görevleri)
 ├─ sinav/              junior sınavı: görevler, Java taban projesi, belge
@@ -288,8 +291,10 @@ kovan/
       └─ .kovan/       fikir.json, adimlar.json, kararlar.json, plan.json, adr.json, gelisim.json, kilit kaydı, anlık kopya;
                        onaylar.json, birader.json, sohbet.json;
                        mevcut proje işinde is.json (onaylanan öneri kartı), yama.json, proje-asil/ (dokunulmamış kopya);
-                       yalın akışta retro.json (işin retrosu; okunur hali belgeler/retro.md), dersler.json (bu işe yüklenen dersler)
-   └─ .bellek/         proje belleği: onayladığın dersler, proje başına bir klasör (dersler.json); yalın akış
+                       yalın akışta retro.json (işin retrosu; okunur hali belgeler/retro.md), dersler.json (bu işe yüklenen dersler);
+                       harita.json (bu işe giren proje haritası; okunur hali belgeler/proje-haritasi.md)
+   └─ .bellek/         proje belleği, proje başına bir klasör: onayladığın dersler (dersler.json; yalın akış),
+                       proje haritası (harita.json) ve son harita koşusunun günlüğü (harita-gunluk.jsonl; dosya içeriği yazılmaz)
    └─ .cop/            silinen fikirler (F-004-20261119...); geri almak için klasörü calisma/ altına geri taşı ve Kovan'ı yeniden başlat
 ```
 
@@ -613,7 +618,7 @@ KAPI 2        yamayı ve kanıtı incelersin: kabul ya da notunla geri gönder
 
 ### Kanıt paketi
 
-Kabul kapısında yamanın yanında `cikti/degisiklik-notu.md` gelir. Bu notu ajan yazmaz; kayıtlardan derlenir: istek, iş kartı, değişen dosyalar, her denetimin son sonucu (baz çizgisi, önce kırmızı, bütün testler), son yeşil koşuda geçen testlerin adları, tur sayıları, ajanın kendi notu, denenip işe yaramayanlar ve harcanan çağrı ile token. Amaç, senin inceleme süreni kısaltmak.
+Kabul kapısında yamanın yanında `cikti/degisiklik-notu.md` gelir. Bu notu ajan yazmaz; kayıtlardan derlenir: istek, iş kartı, değişen dosyalar, her denetimin son sonucu (baz çizgisi, önce kırmızı, bütün testler), son yeşil koşuda geçen testlerin adları, tur sayıları, ajanın kendi notu, denenip işe yaramayanlar ve harcanan çağrı ile token. Amaç, senin inceleme süreni kısaltmak. Yamanın kendisi teslim özetinin altındaki **Değişiklikler** bölümünde satır satır görünür ([Değişiklikleri ekranda görmek](#değişiklikleri-ekranda-görmek)).
 
 Teslim özeti neyi kabul ettiğini ve çalıştığının kanıtını yan yana gösterir: her kabul ölçütünün altında onu sınayan test. Kabul testi ajanı her testin adını ölçütün etiketiyle başlatır (1. ölçüt `K1`, 2. ölçüt `K2` …); Kovan son yeşil koşuda geçen testleri bu etiketle ölçütlere bağlar.
 
@@ -667,6 +672,36 @@ Bir işte öğrenilen şey sonraki işe taşınmazsa aynı takılma yeniden yaş
 
 Soru işinde de retro yazılır. Boş projeyle başlayan işte retro yazılır ama ders taşınmaz: bağlanacağı bir proje klasörü yoktur.
 
+### Proje haritası
+
+Her iş projeyi baştan keşfetmesin diye proje **bir kez, baştan sona** okunur ve haritası çıkarılır. **Yeni fikir** ekranında proje klasörünü seçince **Proje haritası** bölümü görünür.
+
+```
+proje klasörü ─▶ Kovan dosyaları gezer ─▶ model her dosyayı okur, ─▶ harita ─▶ bu projedeki
+                 (sır, ikili ve bağımlılık    kısa bir not yazar       (proje      işlerin istemi
+                  klasörleri okunmaz)         (uzun dosya bölüm bölüm)  belleği)
+```
+
+| Kim | Ne yapar |
+|---|---|
+| Sen | Klasörü seçer, **Haritayı çıkar**'a basarsın; istersen **Durdur** |
+| Kovan | Dosyaları gezer ve okur, içeriği modele verir, notları saklar; neyi neden okumadığını söyler |
+| Haritacı (model) | Her dosya için üç satır yazar: ne işe yarar, ne sunar, neyi kullanır. Sonunda projeye genel bir bakış |
+| Sonraki işler | İstemlerinde **Proje haritası** bölümünü görür: genel bakış ve dosya notları |
+
+- **Bütün proje okunur, dosya dosya.** Küçük dosyalar paketlenir (çağrı başına en fazla 8 dosya ya da 24.000 karakter). Uzun dosya satır sınırlarından bölümlere ayrılır; bölümlerin notları tek notta birleştirilir. Küçük bir yerel modelin bağlamına sığsın diye tek çağrıya bundan fazlası konmaz.
+- **Bir kez.** Her not dosyanın içeriğine bağlıdır. **Haritayı güncelle** yalnızca yeni ve değişen dosyaları okur; silinen dosyanın notu düşer. Değişiklik yoksa model hiç çağrılmaz.
+- **Yarıda kalırsa kaybolmaz.** Notlar her çağrıdan sonra saklanır. Durdurursan, model hata verirse ya da Kovan kapanırsa yeniden başlattığında kaldığı yerden sürer. Art arda üç çağrı başarısız olursa koşu kendiliğinden durur.
+- **İşe nasıl girer.** Aynı klasörle başlattığın işin ilk isteminde sabitlenir (`belgeler/proje-haritasi.md`) ve iş bitene kadar değişmez. Yalnızca dosyası haritadan beri değişmemiş notlar girer. Büyük projede hepsi sığmazsa isteğe en yakın dosyaların notları ve kalanların klasör sayımı girer (9.000 karakter).
+- **Not kanıt değildir.** Notları bir model yazar, yanılabilir. İstemde de böyle yazar: ajan dosyayı değiştirmeden önce açıp okur, atıfı dosyanın kendisine verir. Harita kabul ölçütünün ve senin kararlarının üstüne çıkamaz.
+- **Ekranda.** İş sayfasında **Harita** kutusu (işe kaç dosya notu girdi), **Proje** sekmesinde açtığın dosyanın notu, **Belgeler**'de Proje haritası. Yeni fikir ekranında **Haritayı gör** bütün notları listeler.
+- **Kim yazar.** `ajanlar/haritaci.md`. Hepsi yerel'de yerel ya da kurum modeli; Hepsi Claude'da Claude (varsayılan `haiku`); Hibrit'te kartın motoru (varsayılan Claude; **Ajanlar** ekranından değiştirilir). Panel kimin yazacağını gösterir; dosyaların içeriği bu makineden çıkacaksa başlamadan önce sorar.
+- **Sınırlar.** Haritacı'ya araç verilmez: dosyaları Kovan okur ve istemine koyar. Verdiğin klasöre yazılmaz. `.env`, anahtar ve sertifika gibi sır taşıyabilecek dosyalar okunmaz. Harita `calisma/.bellek/` altında durur, repoya girmez; koşunun günlüğüne dosya içeriği yazılmaz.
+- **Okunmayanlar.** `.git`, `node_modules`, `target` gibi klasörler; sembolik bağlar; ikili dosyalar; kilit dosyaları, sıkıştırılmış kod, `.map`, `.snap`, `.svg`; 20 MB'tan büyük dosyalar. Veri dosyalarının (`.csv`, `.tsv`, `.jsonl`, `.log`) yalnızca başı okunur. En fazla 5.000 dosya ve 200 MB; daha büyük projede işin geçtiği modülün klasörünü ver.
+- **Ne kadar sürer.** Panel başlamadan yaklaşık çağrı sayısını gösterir. Çağrılar sırayla yapılır; aynı anda tek harita koşusu vardır. Koşu arka plandadır: sayfayı kapatsan da sürer.
+
+Boş projede harita yoktur. Onay kurullu mevcut proje işinde de aynı bölüm isteme girer.
+
 ### Boş projeyle başlamak
 
 Klasör vermeden de başlayabilirsin: **Boş projeyle başla**. Küçük bir servis, modül ya da betik sıfırdan yazılır.
@@ -700,8 +735,9 @@ Dersler de aynı kurala uyar: ajan ders öneremez ve kabul edemez; proje belleğ
 - **Soru cevabının hakemi yalnızca atıf denetimidir.** Atıfın gerçek satıra gittiği sınanır; iddianın doğru olduğu sınanmaz.
 - **Kod ve güvenlik incelemesi yok.** Hakem testlerdir; yamayı sen incelersin.
 - **Teslimde dene yalnızca kısa komutlar içindir.** Port açan servisler (web sunucusu) ve HTML önizleme yalın akışta henüz yok. Modül işinde deneme betiği yazılmaz. Dene ve ölçüt ↔ test eşlemesi yalnızca deneme motoru ve betikli testlerle sınandı; modelin test adlarına etiketi yazıp yazmadığı ölçülmedi. Geçici kopya büyük projede yavaş olabilir; ölçülmedi.
+- **Değişiklikler yalnızca teslimde görünür.** Ajan yazarken ya da bir durakta canlı fark yok; satır içinde (kelime düzeyinde) vurgu ve eski ile yeninin yan yana görünümü yok. Yalnızca betikli testlerle ve deneme motoruyla ekranda sınandı.
 - **İş tek taraftadır** ve birimlere bölünmez; büyük iş için işi kendin böl.
-- **Proje her işte yeniden okunur.** Projeyi bir kez anlayıp sonraki işlerde kullanan harita henüz yok.
+- **Proje haritası gerçek modelle denenmedi.** Yalnızca deneme motoru ve betikli testlerle sınandı. Küçük bir modelin notları istenen biçimde yazıp yazmadığı, notların işi gerçekten kısalttığı ve büyük projede haritanın ne kadar sürdüğü ölçülmedi. Çağrılar sırayla yapılır. Harita dosya notlarından ibarettir: çağrı zinciri ya da bağımlılık grafiği çıkarılmaz. Değişen dosyanın notu, haritayı güncelleyene kadar işe girmez.
 - **Dersler yalnızca senin notlarından çıkar.** Kovan takılmaları retroda listeler ama onlardan ders cümlesi yazmaz; modelin önerdiği ders adayı yok. Dersin sonraki işi gerçekten iyileştirdiği ölçülmedi; aynı sorunun yinelendiğini sayan bir sayaç da yok. Yalnızca deneme motoru ve testlerle sınandı.
 
 ### Örnekle dene
@@ -715,6 +751,8 @@ Dersler de aynı kurala uyar: ajan ders öneremez ve kabul edemez; proje belleğ
 | **Hepsi yerel** | bu makinede kalır | bütün ajanlar (analiz, onay, oy dahil) yerel modelde; yerel motor yoksa iş durur, buluta düşülmez |
 | Hibrit | analiz ve onay ajanları üzerinden Claude'a gider | kodu yerel model yazar |
 | Hepsi Claude | Claude'a gider | |
+
+[Proje haritası](#proje-haritası) da aynı kurala uyar ve daha geniştir: haritayı çıkarırken okunan **bütün dosyaların** içeriği notları yazan modele gider (Hibrit'te varsayılan Claude). Panel kimin yazacağını gösterir ve içerik bu makineden çıkacaksa başlamadan önce sorar.
 
 Kurum içi bir sistemse önce kurumunun politikasına bak. Buluta gitmemesi gerekiyorsa Hepsi yerel'i kullan (kurumun kendi LLM'i varsa bkz. [Kurum içi LLM ile çalıştırmak](#kurum-içi-llm-ile-çalıştırmak)) ya da adları ve verileri anonimleştirilmiş bir kopyayla çalış. Hepsi yerel daha yavaştır ve yerel model analizde Claude kadar güçlü değildir; daha çok düzeltme turu ve daha çok soru bekle.
 
@@ -779,6 +817,21 @@ Kabul aşamasında ve iş bitince `cikti/` klasörü hazırdır (fikir ekranınd
 | `dosyalar/` | Yamaya girmeyenler: ikili ve UTF-8 olmayan dosyaların yeni halleri (elle kopyalanır) |
 
 Sonraki istek için yamayı projene uygula ve aynı klasörle yeni bir iş başlat. Bu başlangıçta "yeni sürüm" yoktur; her iş kendi yamasıyla biter.
+
+### Değişiklikleri ekranda görmek
+
+Yamayı dosya olarak açmadan, neyin değiştiğini bir editördeki gibi görürsün. Proje ile çalış akışında ve onay kurullu mevcut proje işinde aynıdır.
+
+| Nerede | Ne görürsün |
+|---|---|
+| Teslim kapısında **Değişiklikler** bölümü | Her dosya için eklenen (yeşil, `+`) ve silinen (kırmızı, `−`) satırlar, eski ve yeni satır numaralarıyla; dosya başına ve toplamda kaç satır eklendi, kaç satır silindi |
+| Dosyalar panelinde **Proje** sekmesi, değişen dosya | Dosyanın tamamı; bu işte eklenen satırlar yeşil, üstünden satır silinen yer kırmızı çizgiyle işaretli. Görünüm ilk değişikliğe kayar |
+| Dosyalar panelinde **Yama** sekmesi, `degisiklik.patch` | Aynı satır satır görünüm |
+
+- **Kaynak yamanın kendisidir.** Ekranda gördüğün ile `git apply` ile uygulayacağın aynı metindir; ayrıca bir karşılaştırma yapılmaz, model çağrılmaz.
+- **İş bittikten sonra da durur;** dosyalar kapalı gelir, başlığına tıklayınca açılır.
+- **İş yeniden yazılırken görünmez.** Geri gönderdiğin iş sürerken diskteki yama önceki teslimin halidir; bölüm bir sonraki teslimde yenisiyle gelir.
+- **Sınırlar:** dosya başına 1.500, yamada toplam 6.000 satır gösterilir; kalanı yama dosyasındadır, eklenen ve silinen sayıları yine tamdır. İkili ve UTF-8 olmayan dosyalar satır satır gösterilmez.
 
 ### Bilinen sınırlar
 - Test komutu senin makinende çalışabilmelidir: derleme aracı ve bağımlılıklar hazır olmalı. `node_modules` kopyalanmaz; gerekiyorsa komutu kurulumla başlat (`npm ci && npm test`).
@@ -1003,6 +1056,7 @@ Dış dosyada yazdığın her üst anahtar repodaki `kovan.yaml`'ın aynı anaht
 | **Büyük Birader (BB)** | Claude | – | onay kurulunda değil, üstünde: her aşamada kuruldan sonra işin tamamına bakar; Uygun, Dikkat ya da Veto | – |
 | Mevzuat ve Uyum (UYUM) | Claude | – | analiz; konu varsa UX ve teknik plan | – |
 | Mevcut Sistem Analisti (MSA) | Claude | iş kartı ve keşif (salt okunur, koda atıflı) | onay kurullu proje akışında fark analizi, teknik plan, kod (mevcut davranış) | – |
+| Haritacı (HRT) | Claude (`haiku`) | [proje haritası](#proje-haritası): dosya notları ve genel bakış. Araçsızdır; bir işin aşaması değildir, haritayı sen başlatırsın | – | – |
 
 **Rolleri ve sınırları kim belirliyor?** Kartlar, yaygın yazılım ekibi rollerinden çıkarılmış bir başlangıç taslağıdır; kod değil, `ajanlar/*.md` dosyalarında düz metindir. Her kartta rol, görev, "Sınırların" listesi, ne zaman soru soracağı ve inceleyen olduğunda neye bakacağı yazar. Yazma alanı, araçlar ve izinli komutlar ise ön bilgide ve akış dosyasında tanımlıdır ve sistem tarafından uygulanır. Kendi ekibinin gerçek iş tanımlarıyla değiştirmen beklenir: kartı düzenle, Kovan'ı yeniden başlat.
 
@@ -1125,6 +1179,8 @@ Claude Code ile geliştiriyorsan proje kuralları ve yapı `CLAUDE.md`'de; kişi
 | İş kalemi tur sınırında ve yazılımcı "Test şüphesi" bildiriyor (kilitli testin kendisi hatalı) | **Kabul testine geri gönder**'i seç ve testte neyin yanlış olduğunu nota yaz. Kalemin kabul testi notla yeniden açılır, Test Otomasyon düzeltir, onay kurulu bakar, test yeniden kilitlenir; yazılan kod korunur ve iş kalemi yeniden doğrulanır. Kilitli testi elle değiştirme: Kovan geri alır |
 | "Deneme yalnızca kabul kapısında yapılabilir" | Dene, iş bitip kararını beklerken açıktır. İş sürerken ya da kabul edildikten sonra kapalıdır |
 | "Deneme komutu yok" | İş kartında deneme komutu onaylanmadı. Teslim ekranındaki Dene bölümünde komutu yaz ve kaydet |
+| "Bu işte henüz yama yok; yama teslimde çıkar" | Değişiklikler, iş teslim kapısına gelince görünür. Soru işinde (kod değişmez) ve sıfırdan başlayan akışlarda yama yoktur |
+| Değişiklikler bölümünde "bir kısmı gösterilmiyor" | Yama gösterim sınırını aştı (dosya başına 1.500, toplam 6.000 satır). Tamamı `cikti/degisiklik.patch` dosyasında; **Yamayı aç** ile klasörü aç |
 | "Ders yalnızca teslim kapısında ya da iş tamamlandıktan sonra kaydedilebilir" | İş sürerken retro henüz derlenmedi. Teslimi bekle |
 | "Bu iş bir proje klasörüyle başlamadı; dersin taşınacağı bir proje yok" | Boş projeyle başlayan işte proje belleği yoktur. Dersi, yamayı uyguladığın klasörle başlatacağın sonraki işte yaz |
 | "Bu projede 40 ders var" | Proje belleği dolu. Teslim ekranında "Bu projenin dersleri" altından işe yaramayanları sil |
@@ -1187,6 +1243,15 @@ Claude Code ile geliştiriyorsan proje kuralları ve yapı `CLAUDE.md`'de; kişi
 | FE testleri ilk seferde uzun sürüyor | `test-fe.sh` Playwright'ın chromium'unu kuruyor (bir kerelik) |
 | "İzin reddi" görüyorsun ve o komut gerçekten gerekli | Kartın `izinli_komutlar` listesine ekle |
 | Ajanın ne gördüğünü merak ediyorum | Zaman çizelgesinde adıma tıkla, ya da `calisma/F-xxx/gunluk/adim-N.json` |
+| Harita: "Proje klasörü bulunamadı", "Proje yolu bir klasör olmalı" ya da "Projenin bu makinedeki klasörünü yaz" | Proje klasörü alanındaki yolu kontrol et; projenin kök klasörünü ver (dosya değil) |
+| Harita: "Proje harita için çok büyük" ya da "Proje klasöründe okunabilir dosya bulunamadı" | Sınır 5.000 dosya ve 200 MB (bağımlılık ve derleme klasörleri sayılmaz): işin geçtiği modülün klasörünü ver. İkincisinde klasörde yalnızca okunmayan dosyalar var (sır, ikili, kilit dosyası) |
+| Harita: "Proje klasörü Kovan'ın çalışma klasörünü içeriyor" | Çok üst bir klasör seçilmiş (ör. ev klasörü); yalnızca projenin kendi klasörünü ver |
+| Harita: "Bu projenin haritası zaten çıkarılıyor" ya da "Şu an başka bir projenin haritası çıkarılıyor" | Aynı anda tek harita koşusu var. Bitmesini bekle ya da o projenin panelinden **Durdur** |
+| Harita: "Bu proje için süren bir harita koşusu yok" | Koşu sen **Durdur**'a basmadan bitmiş; paneldeki son durum geçerli |
+| Harita: "Harita güncel: okunacak yeni ya da değişmiş dosya yok" | Yapılacak bir şey yok; proje değişince **Haritayı güncelle** görünür |
+| Harita: "Art arda 3 model çağrısı başarısız oldu" ya da koşu hatayla kesildi | Üst çubukta motor hazır mı, kullanım limiti doldu mu bak. Çıkan notlar durur; düzelince **Haritayı güncelle** kaldığı yerden sürer |
+| Harita: "N dosyanın notu çıkarılamadı" | Model o dosyalar için notu istenen biçimde yazmadı. **Haritayı güncelle** yalnızca onları yeniden dener; küçük yerel modelde sık oluyorsa **Ajanlar** ekranında Haritacı'ya daha güçlü bir model seç. Günlük: `calisma/.bellek/<proje>/harita-gunluk.jsonl` |
+| "Proje haritası için ajanlar/haritaci.md gerekli; kartı geri koy." | Haritacı'nın kartı silinmiş ya da adı değişmiş; dosyayı geri koy ve Kovan'ı yeniden başlat |
 | Sınav: "... modunda gerçek model çağırır: token ya da saat harcar" | Deneme dışındaki modlar onay ister: komuta `--gercek` ekle. Boru hattını denemek için `--mod deneme` yeter |
 | Sınav: "Böyle bir görev yok", "Bilinmeyen beceri" ya da "Bilinmeyen hedef" | `npm run sinav -- --liste` görevleri ve becerilerini gösterir; hedef `cekirdek` ya da `bugunku` olur |
 | "Kırmızı, ama geçersiz: test kendi hatasıyla yüklenemiyor" | Kabul testi yüklenemiyor (sözdizimi, kütüphanede olmayan ad, kurulu olmayan paket); test yazarına hatayla döner, kendiliğinden düzelir. Tur sınırına gelirse test komutunu ve projede kurulu test araçlarını kontrol et |
@@ -1231,6 +1296,8 @@ Kullanım sütunu Claude Code'un tahminidir. Abonelikte faturalanmaz ama kullan�
 - [x] Düzeltmelerin küçük yeniden ölçümü (8 deneme): soru yolu ve test betiği çalıştı
 - [x] Teslimde dene: ölçüt ↔ test eşlemesi (K1, K2 …), onaylı deneme komutu geçici kopyada, kanıt paketinde denemeler; test komutu, deneme ve `claude` CLI'ı (Claude, Ollama motorları) anahtarsız ortamda
 - [ ] Teslimde dene, devamı: yalın akışta HTML önizleme, modül işinde deneme betiği, port açan servis denemesi
+- [x] Değişiklikleri ekranda görmek: teslimde yamanın satır satır hali (eklenen, silinen), değişen dosyada satır işaretleri
+- [ ] Değişiklikler, devamı: iş sürerken canlı fark, satır içi vurgu, yan yana görünüm
 - [ ] Kabul testine dönüşün gerçek modelle sınanması (kırmızı tur gerektirir; sınavda vekil kuralı ya da bilerek yanlış test)
 - [x] Daha zor sınav görevleri: yanıltıcı mevcut test, belirsiz istek, ortak yardımcı tuzağı, çok dosyalı değişiklik, belgesi koddan ayrışan soru
 - [x] Zor görevlerin ilk ölçümü (Claude, birer deneme): 5/5
@@ -1239,7 +1306,10 @@ Kullanım sütunu Claude Code'un tahminidir. Abonelikte faturalanmaz ama kullan�
 - [x] Küçük modele yardım: küçük projede envanterde bütün dosyalar, örnekli ret mesajları, daha bağışlayıcı iş kartı okuyucusu, biçim kurallarının istemin sonunda olması
 - [x] Retro ve dersler (yalın akış): teslimde kayıtlardan derlenen retro, notlarından ders adayı, onayladığın dersin proje belleğiyle aynı projedeki sonraki işe taşınması
 - [ ] Bu düzeltmelerden sonra yerel modelle yeniden ölçüm
-- [ ] Proje haritası ve bellek: projeyi bir kez anla; takılmalardan model önerili ders adayı, dersin denetime çevrilmesi, yinelenme sayacı; soruya atıflı cevap için ayrı yol
+- [x] Proje haritası: bütün proje bir kez modele okutulur; dosya başına not ve genel bakış proje belleğinde durur ve aynı projedeki işlerin istemine girer; sonra yalnızca değişen dosyalar okunur
+- [ ] Proje haritası, devamı: gerçek modelle ölçüm (not kalitesi, süre, işe etkisi), paralel çağrı, bağımlılık grafiği, haritaya soru sorma
+- [ ] Proje ekranı: proje ağacı ve harita, dosya ve değişiklik görünümü, işi sohbetten başlatma
+- [ ] Bellek, devamı: takılmalardan model önerili ders adayı, dersin denetime çevrilmesi, yinelenme sayacı; soruya atıflı cevap için ayrı yol
 - [ ] Motorda kalan replatform kodunun temizlenmesi
 - [ ] Büyük Birader'in birden çok fikri birlikte izlemesi; vetolarının isabet oranı raporu
 - [ ] Sıfırdan başlangıçta da öneri kartı: Mini, Standart ve Tam yığının tek akışta birleşmesi

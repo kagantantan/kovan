@@ -346,6 +346,52 @@ button.hucre-dugme:hover .hucre-kenar { stroke: var(--propolis-3); }
 .dene-rozet { font-weight: 650; color: var(--pas); }
 .dene-rozet--tamam { color: var(--yosun); }
 .dene-cikti { padding: 8px 10px; border-radius: var(--r-kucuk); background: var(--bal-acik); box-shadow: inset 0 0 0 1px var(--cizgi-2); }
+/* Değişiklikler: yamanın satır satır hali. Renk tek başına taşımaz; işaret sütunu (+, −) da var. */
+.fark { margin: 0 0 14px; padding: 12px 14px; border-radius: var(--r-orta); background: var(--petek); border: 1px solid var(--cizgi); }
+.fark-baslik { margin: 0 0 4px; font-size: 15px; font-weight: 650; }
+.fark-sayilar { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fark-arti { color: var(--yosun); font-weight: 650; }
+.fark-eksi { color: var(--pas); font-weight: 650; }
+.fark-liste { display: flex; flex-direction: column; gap: 8px; }
+.fark .fark-liste { margin-top: 10px; }
+.fark-dosya { border-radius: var(--r-kucuk); box-shadow: inset 0 0 0 1px var(--cizgi-2); overflow: hidden; }
+.fark-dosya > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 7px 10px; cursor: pointer; background: var(--petek-2); font-size: 13px; }
+.fark-dosya[open] > summary { box-shadow: inset 0 -1px 0 var(--cizgi-2); }
+.fark-yol { font-family: var(--yazi-kod); font-variation-settings: var(--ses-kod); font-weight: 600; overflow-wrap: anywhere; }
+.fark-dosya .fark-sayilar { margin-left: auto; }
+.fark-bos { margin: 0; padding: 8px 10px; font-size: 13px; color: var(--propolis-2); }
+.fark-tablo { width: 100%; border-collapse: collapse; font-family: var(--yazi-kod); font-variation-settings: var(--ses-kod); font-size: 12.5px; line-height: 1.55; }
+.fark-tablo td { padding: 0 8px; vertical-align: top; }
+.fark-no { width: 1%; text-align: right; white-space: nowrap; color: var(--propolis-3); user-select: none; font-variant-numeric: tabular-nums; }
+.fark-isaret { width: 1%; padding: 0 2px !important; text-align: center; font-weight: 700; user-select: none; }
+.fark-metin { white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+.fark-satir--ekle { background: var(--yosun-acik); }
+.fark-satir--ekle .fark-isaret { color: var(--yosun); }
+.fark-satir--sil { background: var(--pas-acik); }
+.fark-satir--sil .fark-isaret { color: var(--pas); }
+.fark-satir--not td { color: var(--propolis-3); font-style: italic; }
+.fark-ara td { padding: 3px 10px; background: var(--petek-2); color: var(--propolis-3); font-family: var(--yazi-arayuz); font-variation-settings: var(--ses-arayuz); font-size: 12px; user-select: none; }
+/* Proje haritası: klasör seçilince çıkan panel ve kayıtlı notlar */
+.harita { max-width: 72ch; padding: 12px 14px; border-radius: var(--r-orta); background: var(--petek); border: 1px solid var(--cizgi); }
+.harita .alan-not + .alan-not { margin-top: 4px; }
+.harita-hata { display: flex; align-items: center; gap: 6px; }
+.harita-cizgi { height: 4px; margin: 6px 0; border-radius: 2px; background: var(--cizgi); overflow: hidden; }
+.harita-cizgi span { display: block; height: 100%; background: var(--bal); transition: width 0.3s ease; }
+.harita-son { margin: 0 0 6px; font-size: 12px; color: var(--propolis-3); overflow-wrap: anywhere; }
+.harita-sonuc { margin: 8px 0 0; }
+.harita-sonuc--bitti { color: var(--yosun); }
+.harita-sonuc--hata { color: var(--pas); }
+.harita-notlar { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--cizgi); }
+.harita-genel { margin: 8px 0 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.harita-liste { list-style: none; display: flex; flex-direction: column; gap: 8px; max-height: 360px; margin: 10px 0 0; padding: 0; overflow: auto; }
+.harita-liste li { font-size: 13px; overflow-wrap: anywhere; }
+.harita-yol { font-family: var(--yazi-kod); font-variation-settings: var(--ses-kod); font-size: 12.5px; font-weight: 600; }
+.harita-satir { font-size: 12px; color: var(--propolis-3); font-variant-numeric: tabular-nums; }
+.harita-ne, .harita-ek { display: block; }
+.harita-ek { font-size: 12px; color: var(--propolis-2); }
+.dosya-not { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.dosya-not-ad { margin-right: 6px; font-size: 12px; font-weight: 650; color: var(--propolis-3); }
+.dosya-not-ek { color: var(--propolis-2); }
 .ders-liste { list-style: none; display: flex; flex-direction: column; gap: 10px; margin: 12px 0 0; padding: 0; }
 .ders-oge { padding: 10px 12px; border-radius: var(--r-kucuk); background: var(--bal-acik); box-shadow: inset 0 0 0 1px var(--cizgi-2); }
 .ders-metin { margin: 0; overflow-wrap: anywhere; }
@@ -566,6 +612,9 @@ button.adim-satir:hover { background: var(--duman); }
   text-align: right; color: var(--propolis-3); user-select: none;
 }
 .kod--satirli .satir--vurgu { background: var(--sir); box-shadow: inset 3px 0 0 var(--sir-kenar); }
+/* Bu işte değişen dosya: eklenen satır yosun, üstünden satır silinen yer pas çizgisi */
+.kod--satirli .satir--eklendi { background: var(--yosun-acik); box-shadow: inset 3px 0 0 var(--yosun); }
+.kod--satirli .satir--silinen-ustu { border-top: 2px solid var(--pas); }
 .belge .atif {
   padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer;
   text-decoration: underline; text-decoration-color: var(--sir-kenar); text-decoration-thickness: 2px; text-underline-offset: 3px;

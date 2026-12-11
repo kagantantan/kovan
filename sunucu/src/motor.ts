@@ -7,6 +7,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { denemeHaritaCevabi } from "./harita.js";
 import type { AjanKarti } from "./kartlar.js";
 import type { MotorDurumu } from "./tipler.js";
 import { bekle, kisalt } from "./ortak.js";
@@ -18,8 +19,9 @@ import { sureMetni, uyanikZamanlayici } from "./uyanik.js";
 export interface AjanCagrisi {
   rol: string;
   asama_id: string;
-  gorev_turu: "uret" | "inceleme" | "karar" | "sohbet" | "ozet";   // karar: ortak kararda oy; sohbet: projenin sahibinin sorusuna cevap (salt okunur);
-                                                                // ozet: üreticinin unuttuğu karar özeti bloğu (araçsız ek çağrı)
+  gorev_turu: "uret" | "inceleme" | "karar" | "sohbet" | "ozet" | "harita";   // karar: ortak kararda oy; sohbet: projenin sahibinin sorusuna cevap (salt okunur);
+                                                                // ozet: üreticinin unuttuğu karar özeti bloğu (araçsız ek çağrı);
+                                                                // harita: proje haritası notu (araçsız; dosya içeriği istemde gelir)
   sistem: string;
   istem: string;
   model: string;
@@ -1320,6 +1322,7 @@ export class DenemeMotoru implements Motor {
     if (c.gorev_turu === "inceleme") { yapisal = this.incele(c); metin = JSON.stringify(yapisal); }
     else if (c.gorev_turu === "karar") { yapisal = DenemeMotoru.oyla(c); metin = JSON.stringify(yapisal); }
     else if (c.gorev_turu === "ozet") metin = denemeOzeti(c.asama_id).trim();
+    else if (c.gorev_turu === "harita") metin = denemeHaritaCevabi(c.istem);
     else if (c.gorev_turu === "sohbet") {
       const soru = /^# Soru \(projenin sahibinden\)\n\n([\s\S]*?)(?=\n## |$)/.exec(c.istem)?.[1].trim() ?? "";
       metin = `Deneme modu: sorunu aldım ("${kisalt(soru, 120)}"). Gerçek bir ajan çalışmadığı için yalnızca akışı gösteriyorum.\n\n` +

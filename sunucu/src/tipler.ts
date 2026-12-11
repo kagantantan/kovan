@@ -237,6 +237,119 @@ export interface YamaOzeti {
   dosyalar: { yol: string; durum: "eklendi" | "silindi" | "degisti"; ayri: boolean }[];
 }
 
+/** Yamadaki bir satır. "not" yamanın kendi notudur (dosya sonunda satır sonu yok). Satır numarası o tarafta yoksa null. */
+export interface FarkSatiri {
+  tur: "ekle" | "sil" | "ayni" | "not";
+  eski: number | null;     // dokunulmamış dosyadaki satır numarası
+  yeni: number | null;     // değişmiş dosyadaki satır numarası
+  metin: string;
+}
+
+/** Yamanın bir parçası: değişen satırlar ve çevrelerindeki değişmeyen birkaç satır. */
+export interface FarkParcasi {
+  eski_bas: number;
+  yeni_bas: number;
+  satirlar: FarkSatiri[];
+}
+
+export interface FarkDosyasi {
+  yol: string;             // proje köküne göre
+  durum: "eklendi" | "silindi" | "degisti";
+  ayri: boolean;           // ikili ya da UTF-8 değil: satır satır gösterilemez
+  eklenen: number;         // yamadaki sayı; gösterim kısaltılsa da tamdır
+  silinen: number;
+  parcalar: FarkParcasi[];
+  kesildi: boolean;        // gösterim sınırı aşıldı: kalan satırlar yama dosyasında
+}
+
+/** Yamanın ekranda satır satır gösterilen hali (GET /api/fikirler/:fid/fark). Kaynak yamanın kendisidir. */
+export interface Fark {
+  dosya: string;           // fikir klasörüne göre yama dosyası
+  dosyalar: FarkDosyasi[];
+  eklenen: number;
+  silinen: number;
+  kesildi: boolean;
+}
+
+// ------------------------------- proje haritası -------------------------------
+
+/** Uzun dosyanın bir bölümünün notu (satır aralığıyla). */
+export interface HaritaBolumu {
+  bas: number;
+  son: number;
+  ne: string;
+}
+
+/** Haritada bir dosyanın notu. Notu model yazar; yol gösterir, kanıt değildir. */
+export interface HaritaDosyasi {
+  yol: string;             // proje köküne göre
+  ozet: string;            // dosya içeriğinin özeti: dosya değişince not eskir ve yeniden okunur
+  satir: number;
+  ne: string;              // dosya ne işe yarar (bir iki cümle)
+  sunar: string[];         // dışarıya sunduğu başlıca adlar
+  kullanir: string[];      // dayandığı öteki dosyalar ya da modüller
+  bolumler?: HaritaBolumu[];   // uzun dosyada bölüm bölüm notlar
+  kismen?: boolean;        // dosyanın tamamı okunmadı (çok uzun ya da veri dosyası)
+}
+
+/** Projenin haritası (calisma/.bellek/<anahtar>/harita.json). Verilen klasöre yazılmaz. */
+export interface ProjeHaritasi {
+  surum: 1;
+  proje: string;           // asıl klasör
+  zaman: string;           // son güncelleme
+  motor: string | null;    // notları en son yazan motor ve model
+  model: string | null;
+  genel: string;           // projenin genel bakışı (model yazdı)
+  genel_ozet: string;      // genel bakışın dayandığı notların özeti; notlar değişince genel bakış yenilenir
+  dosyalar: HaritaDosyasi[];
+  atlanan: { yol: string; neden: string }[];   // okunmayanlar (ikili, sır, üretilmiş dosya)
+  hatalar: { yol: string; neden: string }[];   // son koşuda notu çıkarılamayanlar; sonraki koşu yeniden dener
+}
+
+/** Süren ya da son biten harita koşusu (yalnızca bellekte; sunucu yeniden başlarsa kaybolur, notlar kalır). */
+export interface HaritaKosusu {
+  durum: "calisiyor" | "durduruluyor" | "bitti" | "durduruldu" | "hata";
+  mod: Mod;
+  motor: string;
+  model: string;
+  basla: string;
+  bitis: string | null;
+  toplam_cagri: number;    // tahmin; koşu ilerledikçe düzelir
+  biten_cagri: number;
+  toplam_dosya: number;    // bu koşuda okunacak dosya
+  biten_dosya: number;
+  hatali_dosya: number;
+  son: string | null;      // en son okunan dosya
+  mesaj: string | null;
+  maliyet_usd: number;
+  girdi_token: number;
+  cikti_token: number;
+}
+
+/** Haritanın bir proje klasörü için durumu (POST /api/harita/durum). */
+export interface HaritaDurumu {
+  proje: string;
+  var: boolean;            // en az bir dosyanın notu var
+  zaman: string | null;
+  dosya_sayisi: number;    // şu an klasördeki okunabilir dosyalar
+  satir: number;
+  notlu: number;           // notu güncel olan dosya
+  bekleyen: number;        // yeni ya da değişmiş; notu yok ya da eski
+  atlanan: number;
+  cagri_tahmini: number;   // bekleyenler için yaklaşık model çağrısı
+  genel_var: boolean;
+  yazar: { motor: string; model: string; yerel: boolean } | null;   // seçili modda haritayı hangi motor yazar
+  kosu: HaritaKosusu | null;
+}
+
+/** Bir işin istemlerine giren harita: işin ilk isteminde sabitlenir, yalnızca kopyadaki haliyle güncel notları taşır. */
+export interface IsHaritasi {
+  zaman: string | null;
+  toplam: number;          // haritadaki not sayısı (eskiyenler dahil)
+  genel: string;
+  dosyalar: HaritaDosyasi[];
+}
+
 /** Onaycının KÜÇÜK bulgusu: aşamayı durdurmaz; aynı aşamanın sonraki turuna ve bu belgeyi girdi alan aşamalara not olarak gider. */
 export interface OnayNotu {
   asama_id: string;
@@ -456,6 +569,8 @@ export interface FikirDetayi {
   sohbet_hedefleri: { id: string; ad: string; kisa: string; asama_id: string | null; asama_ad: string | null }[];   // şu an kime sorabilirsin
   is: IsKaydi | null;                   // mevcut projede: onaylanmış öneri kartı
   yama: YamaOzeti | null;               // mevcut projede: üretilmiş yama
+  fark_acik: boolean;                   // yama güncel mi (teslim kapısında ya da iş bitmiş): Değişiklikler paneli gösterilir
+  harita: { dosya: number; toplam: number; zaman: string | null } | null;   // bu işin istemlerine giren proje haritası (kaç dosyanın notu); yoksa null
   sonraki_surum_metni: string | null;   // kabul edilen gelişim önerileri varsa yeni sürümün tohum metni
   dosyalar: { belgeler: DosyaBilgisi[]; incelemeler: DosyaBilgisi[]; kod: DosyaBilgisi[]; kaynak: DosyaBilgisi[]; proje: DosyaBilgisi[]; cikti: DosyaBilgisi[] };
   onizlemeler: { ad: string; yol: string }[];

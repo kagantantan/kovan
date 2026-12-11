@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api, type AkisOzeti, type DurumYaniti, type Katilim, type Mod } from "../api";
 import { KATILIM_ACIKLAMA, KATILIM_ADI, MOD_ACIKLAMA, MOD_ADI, para } from "../bicim";
 import { Goz } from "./BuyukBirader";
+import { HaritaPaneli } from "./HaritaPaneli";
 import { git } from "../kullan";
 import { Petek, akisHucreleri } from "./Petek";
 import { Secenek } from "./Secenek";
@@ -59,6 +60,8 @@ export function YeniFikir({ akislar, durum, onOlustu }: { akislar: AkisOzeti[]; 
   const [katilim, setKatilim] = useState<Katilim | null>(null);   // null: kurulumun varsayılanı
   const [cikarilan, setCikarilan] = useState<string[]>([]);       // bu fikirde baştan devreden çıkarılan onaycılar (ör. mevzuat)
   const [projeYolu, setProjeYolu] = useState("");
+  // Haritasına bakılan klasör: her tuşta değil, yol kesinleşince (seçici, örnek ya da alandan çıkınca) taranır
+  const [haritaKlasoru, setHaritaKlasoru] = useState("");
   const [bosProje, setBosProje] = useState(false);                // yalın akışta: klasör vermeden, sıfırdan başla
   const [hedef, setHedef] = useState("");
   const [ozelHedef, setOzelHedef] = useState("");
@@ -139,6 +142,7 @@ export function YeniFikir({ akislar, durum, onOlustu }: { akislar: AkisOzeti[]; 
     if (akis) { setBaslangic(BASLANGICLAR.find((b) => b.uyar(akis))!.id); setProfil(akis.id); }
     setKaynaklar("");
     setProjeYolu(o.ornekProje && durum?.ornek_proje ? durum.ornek_proje : "");
+    setHaritaKlasoru(o.ornekProje && durum?.ornek_proje ? durum.ornek_proje : "");
     setBosProje(Boolean(o.bosProje));
     setHedef(o.hedef ?? "");
   };
@@ -228,10 +232,11 @@ export function YeniFikir({ akislar, durum, onOlustu }: { akislar: AkisOzeti[]; 
               <label className="alan">
                 <span className="alan-ad">Proje klasörü<span className="alan-ipucu"> projenin bu makinedeki kökü (pom.xml, build.gradle ya da package.json'ın olduğu yer)</span></span>
                 <input type="text" className="girdi--kod" value={projeYolu} onChange={(e) => setProjeYolu(e.target.value)} required spellCheck={false}
-                  placeholder="/Users/sen/projeler/kart-ekstre" />
+                  onBlur={() => setHaritaKlasoru(projeYolu.trim())} placeholder="/Users/sen/projeler/kart-ekstre" />
               </label>
             )}
-            {!bosSecili && yolDugmeleri(["klasor"], (yollar) => setProjeYolu(yollar[0]))}
+            {!bosSecili && yolDugmeleri(["klasor"], (yollar) => { setProjeYolu(yollar[0]); setHaritaKlasoru(yollar[0]); })}
+            {!bosSecili && haritaKlasoru && haritaKlasoru === projeYolu.trim() && <HaritaPaneli klasor={haritaKlasoru} mod={mod} />}
             <label className="alan">
               <span className="alan-ad">Ekler<span className="alan-ipucu"> isteğe bağlı: entegrasyon sözleşmesi, hata detayı ve log, test senaryoları, analiz notu; her satıra bir yol</span></span>
               <textarea rows={2} className="girdi--kod" value={kaynaklar} onChange={(e) => setKaynaklar(e.target.value)} spellCheck={false}
