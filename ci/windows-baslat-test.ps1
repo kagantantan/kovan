@@ -3,7 +3,8 @@
 #   "Baslat.cmd hazirla" ile paketleri kurar ve arayuzu derler; ikinci kosuda yeniden kurmadigini gorur,
 #   "Baslat.cmd --deneme" ile Kovan'i acar; durumun, deneme motorunun ve arayuzun geldigini dogrular,
 #   Kovan acikken ikinci baslatmanin "zaten calisiyor" dedigini,
-#   Node yokken ve zip acilmadan calistirilinca anlasilir mesaj verdigini dener.
+#   PATH'te Node yokken yaygin kurulum yerinde buldugunu,
+#   Node hic yokken ve zip acilmadan calistirilinca anlasilir mesaj verdigini dener.
 # Elle (Windows'ta, PowerShell 7):  pwsh -File ci\windows-baslat-test.ps1
 # Dosya ASCII'dir. Baslat.cmd'nin Turkce mesajlari ASCII parcalariyla aranir (kod sayfasi farki sonucu degistirmesin diye);
 # aranan her parcanin Baslat.cmd'de gectigini sunucu/test/baslat-windows.test.ts sinar.
@@ -108,22 +109,30 @@ try {
     Port-Bosalsin
 }
 
-# --- Node yok: PATH'te de yaygin kurulum yerlerinde de bulunamiyor (hata mesajindan sonraki "pause" icin girdi verilir)
-$eski = @{ PATH = $env:PATH; ProgramFiles = $env:ProgramFiles; LOCALAPPDATA = $env:LOCALAPPDATA }
-try {
-    $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-    $env:ProgramFiles = Join-Path $taban 'yok'
-    $env:LOCALAPPDATA = Join-Path $taban 'yok'
-    $nodesuz = Cmd-Calistir $kovan 'echo.| Baslat.cmd' 120
-    Denet 'Node yokken anlasilir mesaj' ($nodesuz.cikti -match 'Node\.js bulunamad') (Son-Satirlar $nodesuz.cikti)
-} finally {
-    $env:PATH = $eski.PATH
-    $env:ProgramFiles = $eski.ProgramFiles
-    $env:LOCALAPPDATA = $eski.LOCALAPPDATA
-    Port-Bosalsin
+# --- Node'u arama. Degiskenler baslaticiyi cagiran cmd'nin icinde ayarlanir: PowerShell'de ayarlanan ProgramFiles,
+#     gizli pencereyle baslatilan cmd'ye gecmiyor (ilk kosuda goruldu; baslatici Node'u yine Program Files'ta buldu).
+#     "hazirla" kipi Kovan'i acmaz ve tus beklemez; denetim tutmasa da is kilitlenmez.
+function Sarmal-Calistir([string[]]$ayarlar) {
+    $satirlar = @('@echo off') + $ayarlar + @('call Baslat.cmd hazirla')
+    Set-Content -Path "$kovan\ci-sarmal.cmd" -Value ($satirlar -join "`r`n") -Encoding ascii -NoNewline
+    return (Cmd-Calistir $kovan 'ci-sarmal.cmd' 300)
+}
+$yalinPath = 'set "PATH=%SystemRoot%\System32;%SystemRoot%"'
+
+# PATH'te Node yok ama yaygin kurulum yerinde var (cift tiklayinca PATH eksik gelebilir): baslatici onu bulur
+if (Test-Path "$env:ProgramFiles\nodejs\node.exe") {
+    $yerinde = Sarmal-Calistir @($yalinPath)
+    Denet 'PATH''te Node yokken yaygin kurulum yerinde bulunuyor' ($yerinde.cikti -notmatch 'Node\.js bulunamad') (Son-Satirlar $yerinde.cikti)
+} else {
+    Write-Host '[--] Program Files\nodejs yok; yaygin kurulum yeri denetimi atlandi'
 }
 
-# --- Zip acilmadan calistirma: baslatici tek basina, proje dosyalari yaninda degil
+# Node hicbir yerde yok: anlasilir mesaj, hata kodu
+$nodesuz = Sarmal-Calistir @('set "ProgramFiles=%SystemDrive%\kovan-test-yok"', 'set "LOCALAPPDATA=%SystemDrive%\kovan-test-yok"', $yalinPath)
+Denet 'Node yokken anlasilir mesaj ve hata kodu' ($nodesuz.kod -ne 0 -and $nodesuz.cikti -match 'Node\.js bulunamad') "kod $($nodesuz.kod): $(Son-Satirlar $nodesuz.cikti)"
+Remove-Item "$kovan\ci-sarmal.cmd" -ErrorAction SilentlyContinue
+
+# --- Zip acilmadan calistirma: baslatici tek basina, proje dosyalari yaninda degil (hata mesajindan sonraki "pause" icin girdi verilir)
 $yalniz = Join-Path $taban 'yalniz baslatici'
 New-Item -ItemType Directory -Force $yalniz | Out-Null
 Copy-Item "$kovan\Baslat.cmd" $yalniz

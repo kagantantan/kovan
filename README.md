@@ -866,7 +866,7 @@ Kovan klasöründeki `Baslat.cmd`'ye çift tıkla (ya da komut isteminde `Baslat
 
 `Baslat.cmd` kendisi bir şey kurmaz; yalnızca Windows'un kendi araçlarını (cmd, `where`, `findstr`, `start`) ve Node'u kullanır. Klasörü zip olarak indirdiysen önce zip'i aç ("Tümünü ayıkla"); zip'in içinden çalıştırılırsa başlatıcı bunu söyler.
 
-**Ne denendi, ne denenmedi:** başlatıcıyı GitHub'ın Windows makinesi her gönderimde uçtan uca dener (`ci/windows-baslat-test.ps1`): boşluklu ve Türkçe harfli bir klasörde kurulum ve derleme, Kovan'ın deneme modunda açılması, açıkken ikinci başlatma, Node yokken ve zip açılmadan verilen mesajlar. Bir işin Windows'ta baştan sona koşması (ajanlar, testler, yama) denenmedi.
+**Ne denendi, ne denenmedi:** başlatıcıyı GitHub'ın Windows makinesi her gönderimde uçtan uca dener (`ci/windows-baslat-test.ps1`): boşluklu ve Türkçe harfli bir klasörde kurulum ve derleme, Kovan'ın deneme modunda açılması, açıkken ikinci başlatma, PATH'te Node yokken yaygın kurulum yerinde bulma, Node hiç yokken ve zip açılmadan verilen mesajlar. Başlatıcı orada ilk kez Aralık 2026'da açıldı. Bir kullanıcının kendi Windows bilgisayarında elle denenmedi; bir işin Windows'ta baştan sona koşması (ajanlar, testler, yama) da denenmedi.
 
 | Gerekli | Ne için | Yoksa |
 |---|---|---|
