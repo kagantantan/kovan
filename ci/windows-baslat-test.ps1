@@ -3,6 +3,7 @@
 #   "Baslat.cmd hazirla" ile paketleri kurar ve arayuzu derler; ikinci kosuda yeniden kurmadigini gorur,
 #   "Baslat.cmd --deneme" ile Kovan'i acar; durumun, deneme motorunun ve arayuzun geldigini dogrular,
 #   Kovan acikken ikinci baslatmanin "zaten calisiyor" dedigini,
+#   acik Kovan'da bir isin bastan sona kostugunu (ci/is-dene.mjs: harita, is karti, kirmizi test, kod, yama, kabul),
 #   PATH'te Node yokken yaygin kurulum yerinde buldugunu,
 #   Node hic yokken ve zip acilmadan calistirilinca anlasilir mesaj verdigini dener.
 # Elle (Windows'ta, PowerShell 7):  pwsh -File ci\windows-baslat-test.ps1
@@ -103,6 +104,11 @@ try {
         # Kovan acikken ikinci kez baslatma: yenisini acmaz, haber verip cikar
         $tekrar = Cmd-Calistir $kovan 'Baslat.cmd' 120
         Denet 'Acikken ikinci baslatma: zaten calisiyor' ($tekrar.kod -eq 0 -and $tekrar.cikti -match 'Kovan zaten') (Son-Satirlar $tekrar.cikti)
+
+        # Bir isi bastan sona sur (deneme modu): harita, is karti, kirmizi test, kod, yama, kabul. Testleri Kovan bash ile kosar;
+        # calisma klasoru bosluklu ve Turkce harfli yoldadir. Betik kendi denetimlerini satir satir yazar.
+        & node "$kovan\ci\is-dene.mjs" $adres "$kovan\ornekler\proje-ornek"
+        Denet 'Bir is bastan sona kostu (ci/is-dene.mjs)' ($LASTEXITCODE -eq 0) "cikis kodu $LASTEXITCODE"
     }
 } finally {
     if ($surec -and -not $surec.HasExited) { taskkill /T /F /PID $surec.Id 2>&1 | Out-Null }

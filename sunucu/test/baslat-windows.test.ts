@@ -163,6 +163,9 @@ describe("Windows'ta otomatik deneme (ci/windows-baslat-test.ps1)", () => {
   it("başlatıcının bildiği kipleri ve ortam değişkenlerini kullanır; arayüzün kökünü tanır", () => {
     expect(betik).toContain("'Baslat.cmd hazirla'");
     expect(betik).toContain("Baslat.cmd --deneme");
+    // Açık Kovan'da işi baştan sona süren betik (kendi testi: is-dene.test.ts)
+    expect(betik).toContain('& node "$kovan\\ci\\is-dene.mjs" $adres');
+    expect(fs.existsSync(path.join(KOK, "ci", "is-dene.mjs"))).toBe(true);
     for (const d of ["KOVAN_TARAYICI_ACMA", "KOVAN_PORT"]) {
       expect(betik).toContain(`$env:${d} =`);
       expect(metin).toContain(d);
