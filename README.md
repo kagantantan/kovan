@@ -270,7 +270,8 @@ Derin planlama bilerek pahalı: kod yazılmadan önce kapsam, analiz, plan ve te
 ```
 kovan/
 ├─ Baslat.command      çift tıkla (macOS)
-├─ Baslat.cmd          çift tıkla (Windows; denenmedi)
+├─ Baslat.cmd          çift tıkla (Windows)
+├─ ci/                 Baslat.cmd'yi gerçek Windows'ta deneyen betik (GitHub'ın Windows makinesinde koşar)
 ├─ Ollama-Kur.command  Qwen hibrit için tek tık kurulum (macOS)
 ├─ kovan.yaml          ayarlar: mod, yerel motor, paralel iş, ajan soruları, ortak karar
 ├─ ajanlar/            14 ajan kartı (12 ekip üyesi, Büyük Birader ve Haritacı)
@@ -861,7 +862,11 @@ Yamayı dosya olarak açmadan, neyin değiştiğini bir editördeki gibi görür
 Terminal'den: `npm install`, `npm run build`, `npm start` (deneme modu varsayılan olsun: `npm run deneme`).
 
 ### Windows
-Kovan Windows'ta henüz denenmedi. `Baslat.cmd` kendisi bir şey kurmaz; yalnızca Windows'un kendi araçlarını (cmd, `where`, `findstr`, `start`) ve Node'u kullanır.
+Kovan klasöründeki `Baslat.cmd`'ye çift tıkla (ya da komut isteminde `Baslat.cmd`; deneme modu için `Baslat.cmd --deneme`). İlk seferde paketleri kurar ve arayüzü derler, sonra tarayıcıda `http://127.0.0.1:8765` açılır. Kapatmak için siyah pencerede Ctrl+C ya da pencereyi kapat.
+
+`Baslat.cmd` kendisi bir şey kurmaz; yalnızca Windows'un kendi araçlarını (cmd, `where`, `findstr`, `start`) ve Node'u kullanır. Klasörü zip olarak indirdiysen önce zip'i aç ("Tümünü ayıkla"); zip'in içinden çalıştırılırsa başlatıcı bunu söyler.
+
+**Ne denendi, ne denenmedi:** başlatıcıyı GitHub'ın Windows makinesi her gönderimde uçtan uca dener (`ci/windows-baslat-test.ps1`): boşluklu ve Türkçe harfli bir klasörde kurulum ve derleme, Kovan'ın deneme modunda açılması, açıkken ikinci başlatma, Node yokken ve zip açılmadan verilen mesajlar. Bir işin Windows'ta baştan sona koşması (ajanlar, testler, yama) denenmedi.
 
 | Gerekli | Ne için | Yoksa |
 |---|---|---|
@@ -873,6 +878,7 @@ Kovan Windows'ta henüz denenmedi. `Baslat.cmd` kendisi bir şey kurmaz; yalnız
 - `Baslat.cmd` Git for Windows'un bash'ini (`Program Files\Git\bin`) PATH'in önüne alır. WSL'in bash'i (`System32\bash.exe`) ayrı bir Linux'ta çalışır, Windows'taki Node'u görmeyebilir; başlatıcı bunu uyarır.
 - Dış ayar: kullanıcı klasöründeki `.kovan\kovan.yaml` varsa (`%USERPROFILE%\.kovan\kovan.yaml`) kendiliğinden okunur.
 - Komut isteminden elle: `npm ci`, `npm run build`, `npm run deneme` ya da `npm start -- --ayar "%USERPROFILE%\.kovan\kovan.yaml"`. PowerShell `npm`'i engellerse ("running scripts is disabled") cmd kullan.
+- `Baslat.cmd hazirla` yalnızca paketleri kurar ve arayüzü derler; Kovan'ı açmaz, hata olursa tuş beklemeden çıkar (otomatik denetim için). `KOVAN_TARAYICI_ACMA` ortam değişkeni tanımlıysa başlatıcı tarayıcıyı açmaz. Port `KOVAN_PORT` ile değişir.
 - Windows'ta farklı olanlar: klasör seçme penceresi yok (yolu elle yapıştır); işletim sistemi kasası yok (anahtar bellekte, kalıcı için `anahtar_dosyasi`); **Durdur** ve süre aşımında ajanın açtığı alt süreçler kapanmayabilir.
 
 ---
@@ -1199,6 +1205,8 @@ Claude Code ile geliştiriyorsan proje kuralları ve yapı `CLAUDE.md`'de; kişi
 | Onaycı ufak şeyler için aşamayı durduruyor | Bu sürümde yalnızca ÖNEMLİ bulgu durdurur; KÜÇÜK bulgular not olarak geçer. Onaycı önem yazmadıysa bulgu önemli sayılır; bu tekrarlıyorsa modelin inceleme kurallarına uymadığını gösterir (küçük yerel modellerde görülür) |
 | "Hüküm (UYGUN/DIKKAT/VETO) okunamadı" (yerel ya da kurum motorunda) | Bu sürümde giderildi: hüküm modelin yazdığı JSON'daki `hukum` alanından okunur |
 | "ADR biçimi: GEÇERSİZ" | Mimar'ın `kovan-adr` bloğu eksik ya da bozuk; sistem bulguyu mimara geri gönderir, genelde bir sonraki turda düzelir. Tur sınırına gelirse bulgulardaki maddeye bak (ör. "en az iki seçenek olmalı", "'calisma_bicimi' alanında bir ADR yok") |
+| Windows: "Proje dosyaları bu dosyanın yanında değil" | `Baslat.cmd` zip açılmadan içinden çalıştırıldı ya da tek başına başka yere kopyalandı. Zip'e sağ tıkla, **Tümünü ayıkla**; çıkan klasördeki `Baslat.cmd`'ye çift tıkla |
+| Windows: "Proje klasörüne geçilemedi" | Klasöre erişilemiyor (ör. kopmuş ağ sürücüsü). Klasörü yerel diske al, oradan çalıştır |
 | Windows: "Node.js bulunamadı" | Node.js 22 LTS gerekli; kurum bilgisayarında BT'den ya da yazılım kataloğundan iste. Kurulduysa komut isteminde `node -v` ile dene |
 | Windows: "UYARI: bash bulunamadı" | Kovan açılır; kod işlerinde testler koşmaz. Git for Windows gerekir (kurumda BT'den iste) |
 | Windows: "bulunan bash WSL'in" | WSL'in bash'i Windows'taki Node'u görmeyebilir; Git for Windows'un bash'i gerekir |

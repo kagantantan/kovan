@@ -19,6 +19,12 @@ const parca = (icinde: string) => {
   if (!p) throw new Error(`Baslat.cmd'de "${icinde}" geçen node -e parçası yok`);
   return p;
 };
+/** İçinde bu metin geçen ilk satırın sırası; yoksa hata (sıra karşılaştırmaları sessizce -1 ile geçmesin). */
+const sira = (icinde: string) => {
+  const i = satirlar.findIndex((s) => s.includes(icinde));
+  if (i < 0) throw new Error(`Baslat.cmd'de "${icinde}" geçen satır yok`);
+  return i;
+};
 const gecici = () => fs.mkdtempSync(path.join(os.tmpdir(), "kovan-baslat-test-"));
 const kos = (kod: string, cwd: string, ...args: string[]) => spawnSync(process.execPath, ["-e", kod, ...args], { cwd, encoding: "utf8" }).status;
 const zaman = (yol: string, sn: number) => fs.utimesSync(yol, sn, sn);
@@ -101,6 +107,35 @@ describe("Baslat.cmd", () => {
     expect(kos(denetim, d)).toBe(1);
   });
 
+  it("çıkış kodu sıfırla karşılaştırılır: npm'in eksi kodu 'errorlevel 1' sınamasından kaçar", () => {
+    expect(metin).not.toMatch(/if\s+(not\s+)?errorlevel\s+\d/i);
+    expect((metin.match(/if not "%errorlevel%"=="0"/g) ?? []).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it("zip açılmadan ya da klasöre geçilemeden çalıştırılırsa Node'a bakmadan mesaj verir", () => {
+    const node = sira("where node");
+    expect(sira("goto klasor_yok")).toBeLessThan(node);
+    expect(sira('if not exist "package.json" goto proje_yok')).toBeLessThan(node);
+    expect(metin).toContain("Proje dosyaları bu dosyanın yanında değil");
+    expect(metin).toContain("Proje klasörüne geçilemedi");
+  });
+
+  it("hazirla: kurar ve derler, Kovan'ı açmaz; hata olursa beklemez", () => {
+    expect(sira('if /i "%~1"=="hazirla" set "HAZIRLA=1"')).toBeGreaterThan(0);
+    const cikis = sira("if defined HAZIRLA goto hazir");
+    expect(cikis).toBeGreaterThan(sira(":arayuz_tamam") - 1);
+    expect(cikis).toBeLessThan(sira("/api/durum"));
+    expect(cikis).toBeLessThan(sira("sunucu\\src\\index.ts %*"));
+    expect(satirlar).toContain("if not defined HAZIRLA pause");
+    expect(satirlar.filter((s) => /(^|\s)pause$/.test(s) && !s.includes("HAZIRLA")).every((s) => satirlar.indexOf(s) > cikis)).toBe(true);
+  });
+
+  it("tarayıcıyı açan iki satır da KOVAN_TARAYICI_ACMA ile kapanır", () => {
+    const acan = satirlar.filter((s) => /\bstart ""/.test(s));
+    expect(acan.length).toBe(2);
+    for (const s of acan) expect(s.startsWith("if not defined KOVAN_TARAYICI_ACMA "), s).toBe(true);
+  });
+
   it("'zaten çalışıyor' denetimi: sunucu varsa 0, yoksa 1", async () => {
     const denetim = parca("/api/durum').then(()=>process.exit(0)");
     const sunucu = http.createServer((_, yanit) => yanit.end("{}"));
@@ -111,6 +146,37 @@ describe("Baslat.cmd", () => {
     expect(await durum(adres)).toBe(0);
     await new Promise((coz) => sunucu.close(coz));
     expect(await durum(adres)).toBe(1);
+  });
+});
+
+// Betik burada koşmaz (cmd.exe ve Windows ister); başlatıcıyla uyumu sınanır: gerçek koşu GitHub'ın Windows makinesinde.
+describe("Windows'ta otomatik deneme (ci/windows-baslat-test.ps1)", () => {
+  const betik = fs.readFileSync(path.join(KOK, "ci", "windows-baslat-test.ps1"), "utf8");
+
+  it("betik ASCII; çıktıda aradığı her parça Baslat.cmd'de geçer", () => {
+    expect(betik).toMatch(/^[\x09\x0a\x20-\x7e]*$/);
+    const aranan = [...betik.matchAll(/\.cikti -c?(?:not)?match '([^']+)'/g)].map((m) => m[1].replace(/\\(.)/g, "$1"));
+    expect(aranan.length).toBeGreaterThanOrEqual(6);
+    for (const a of aranan) expect(metin, a).toContain(a);
+  });
+
+  it("başlatıcının bildiği kipleri ve ortam değişkenlerini kullanır; arayüzün kökünü tanır", () => {
+    expect(betik).toContain("'Baslat.cmd hazirla'");
+    expect(betik).toContain("Baslat.cmd --deneme");
+    for (const d of ["KOVAN_TARAYICI_ACMA", "KOVAN_PORT"]) {
+      expect(betik).toContain(`$env:${d} =`);
+      expect(metin).toContain(d);
+    }
+    const kok = /id="([a-z]+)"/.exec(betik)?.[1];
+    expect(fs.readFileSync(path.join(KOK, "arayuz", "index.html"), "utf8")).toContain(`<div id="${kok}">`);
+  });
+
+  it("iş akışı betiği Windows'ta koşturur: yalnızca okuma izni, sır yok", () => {
+    const akis = fs.readFileSync(path.join(KOK, ".github", "workflows", "windows-baslat.yml"), "utf8");
+    expect(akis).toMatch(/runs-on: windows-latest/);
+    expect(akis).toContain("run: ./ci/windows-baslat-test.ps1");
+    expect(akis).toMatch(/^permissions:\n {2}contents: read$/m);
+    expect(akis).not.toMatch(/secrets\.|write/);
   });
 });
 
