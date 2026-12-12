@@ -183,6 +183,38 @@ describe("Windows'ta otomatik deneme (ci/windows-baslat-test.ps1)", () => {
   });
 });
 
+// GitHub'ın Windows makinesinde görüldü (Node 22.23): filtresiz fs.cpSync(..., { recursive: true }) Türkçe harfli yolda Node'u
+// çökertiyor (çıkış kodu 0xC0000409, hata mesajı yok). Filtreli kopya (denemeKopyasiAl) ve tek dosyalık kopyalar orada çalıştı.
+describe("Windows tuzağı: filtresiz klasör kopyası", () => {
+  const tsDosyalari = (klasor: string): string[] => fs.readdirSync(klasor, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory() ? tsDosyalari(path.join(klasor, e.name)) : e.name.endsWith(".ts") ? [path.join(klasor, e.name)] : []);
+  /** Dosyadaki her cpSync çağrısının metni: tek satırsa o satır, çok satırlıysa seçeneklerin başı. */
+  const cagrilar = (metni: string) => [...metni.matchAll(/\bcpSync\(/g)].map((m) => {
+    const satirSonu = metni.indexOf("\n", m.index);
+    const satir = metni.slice(m.index, satirSonu < 0 ? undefined : satirSonu);
+    return satir.trimEnd().endsWith(";") ? satir : metni.slice(m.index, m.index + 300);
+  });
+
+  it("sunucu kodunda recursive cpSync yalnızca filtreyle kullanılır", () => {
+    const bulunan = tsDosyalari(path.join(KOK, "sunucu", "src")).flatMap((d) => cagrilar(fs.readFileSync(d, "utf8")).map((c) => ({ d: path.relative(KOK, d), c })));
+    expect(bulunan.length).toBeGreaterThanOrEqual(5);
+    const klasorKopyasi = bulunan.filter((x) => /recursive:\s*true/.test(x.c));
+    expect(klasorKopyasi.map((x) => x.d)).toEqual(["sunucu/src/proje.ts"]);
+    for (const x of klasorKopyasi) expect(x.c, x.d).toMatch(/filter:/);
+  });
+
+  it("denetim filtresiz klasör kopyasını yakalar, tek dosyalık ve filtreli kopyayı geçirir", () => {
+    const [filtresiz, tekDosya, filtreli] = cagrilar([
+      "fs.cpSync(a, b, { recursive: true });",
+      "fs.cpSync(a, b, { verbatimSymlinks: true });",
+      "fs.cpSync(a, b, {\n  recursive: true, verbatimSymlinks: true,\n  filter: (s) => true,\n});",
+    ].join("\n"));
+    expect(/recursive:\s*true/.test(filtresiz) && !/filter:/.test(filtresiz)).toBe(true);
+    expect(/recursive:\s*true/.test(tekDosya)).toBe(false);
+    expect(/recursive:\s*true/.test(filtreli) && /filter:/.test(filtreli)).toBe(true);
+  });
+});
+
 describe(".gitattributes", () => {
   it("Windows başlatıcısı CRLF, bash betikleri LF çıkar", () => {
     const a = fs.readFileSync(path.join(KOK, ".gitattributes"), "utf8");
