@@ -1,5 +1,6 @@
 node_modules/
 arayuz/dist/
+paket/
 calisma/
 sinav-sonuc/
 .DS_Store

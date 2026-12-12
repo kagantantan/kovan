@@ -1,4 +1,6 @@
 # Windows başlatıcısı CRLF olmalı; bash betikleri Windows kopyasında da LF kalmalı (core.autocrlf=true iken bile).
 *.cmd text eol=crlf
+# Windows paketinin BENİOKU dosyası Not Defteri'nde açılır: CRLF.
+dagitim/BENIOKU.txt text eol=crlf
 *.command text eol=lf
 *.sh text eol=lf

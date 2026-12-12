@@ -1,0 +1,53 @@
+﻿Kovan - Windows paketi
+======================
+
+GEREKEN
+  Kovan'ın kendisi için hiçbir kurulum gerekmez. Node paketin içindeki "node" klasöründe gelir;
+  bilgisayarda Node, npm, yönetici yetkisi ya da internet gerekmez.
+
+  Kod işlerinde ayrıca gerekenler (pakette yok):
+  - bash: Kovan testleri bash ile koşturur. bash, Git for Windows ile gelir. Yoksa Kovan
+    yine açılır, başlatıcı uyarır; ama kod işlerinde testler koşmaz.
+  - Üzerinde çalışacağın projenin kendi araçları: testini koşturan komut (npm, mvn, ...).
+  - Bir model: Claude (bilgisayarda "claude" komutu kurulu ve giriş yapılmış olmalı) ya da
+    kurumun OpenAI uyumlu LLM'i (adres ve anahtarın yeri dış ayar dosyasında).
+    Deneme modu model istemez.
+
+  Kurum bilgisayarında: internetten indirilen bir programı çalıştırmak kurumunun kurallarına
+  tabidir. Emin değilsen önce BT ya da bilgi güvenliği ekibine sor.
+
+ÇALIŞTIRMA
+  1. Zip dosyasına sağ tıkla, "Tümünü ayıkla" de. Zip'in içinden çalıştırma.
+  2. Çıkan klasördeki Baslat.cmd dosyasına çift tıkla.
+  Tarayıcı kendiliğinden açılır: http://127.0.0.1:8765
+  Kapatmak için siyah pencerede Ctrl+C ya da pencereyi kapat.
+
+  Komut isteminden:
+    Baslat.cmd --deneme      model çağırmadan akışı gösterir, token harcamaz
+    Baslat.cmd --port 9000   başka port
+    Baslat.cmd denetle       paketi dener (dosyalar tam mı, Node çalışıyor mu); Kovan'ı açmaz
+
+  Windows "Windows kişisel bilgisayarınızı korudu" uyarısı gösterebilir (dosya internetten
+  indiği için). Kendi bilgisayarında: Ek bilgi -> Yine de çalıştır. Kurum bilgisayarında BT'ye sor.
+
+İLK DENEME
+  Komut isteminde paketin klasöründe "Baslat.cmd --deneme" yaz. Açılan sayfada Yeni fikir ->
+  "Örnekle doldur: Taksit planında kalan kuruş" -> Mod: Deneme. İş kartını, kabul testini, kodu
+  ve yamayı model çağırmadan görürsün. Örnek bir Node projesidir: testlerinin koşması için
+  bilgisayarda bash ve Node (npm) olmalı.
+
+AYARLAR VE VERİ
+  İşler ve proje belleği "uygulama\calisma" klasöründe durur. Yeni sürüme geçerken bu
+  klasörü yeni paketin "uygulama" klasörüne taşı.
+  Kurum LLM'i ve ajan ayarları: %USERPROFILE%\.kovan\kovan.yaml dosyası varsa kendiliğinden
+  okunur. Örneği: uygulama\ornekler\kurum-ayar.ornek.yaml
+  Kovan yalnızca bu bilgisayarı (127.0.0.1) dinler.
+  Klasörü başka yere taşırsan "node" ve "uygulama" klasörlerini de birlikte taşı.
+
+PAKETİN İÇİNDEKİLER
+  Baslat.cmd    başlatıcı
+  SURUM.txt     Kovan'ın ve Node'un sürümü
+  node\         Node.js çalışma zamanı (node.exe ve lisansı)
+  uygulama\     Kovan'ın kaynak kodu, derlenmiş arayüz, bağımlılıklar, örnekler
+
+Ayrıntılı belge ve sorun giderme: uygulama\README.md

@@ -1,0 +1,88 @@
+# Kurulumsuz Windows paketini üretir (içinde Node), gerçek Windows'ta baştan sona dener ve saklar.
+# Sürüm etiketi (v0.8.0 gibi) gönderilince paketi GitHub sürümüne (Releases) de ekler; etiket package.json'daki sürümle aynı olmalı.
+# Üretim ve deneme yalnızca okuma izniyle koşar; yazma izni yalnızca sürümü oluşturan işte vardır. Sır kullanılmaz.
+name: Windows paketi
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  paket:
+    name: windows-latest · paket
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      # Pakete giren dosyalar depodaki gibi (LF) kalsın; .cmd ve BENIOKU.txt .gitattributes ile yine CRLF çıkar
+      - name: Satır sonlarını çevirme
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Etiket ile sürüm aynı mı
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          ETIKET: ${{ github.ref_name }}
+        run: |
+          $surum = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:ETIKET -ne "v$surum") {
+            Write-Host "::error title=Windows paketi::Etiket $($env:ETIKET), package.json'daki surum $surum. Ikisi ayni olmali."
+            exit 1
+          }
+      - name: Bağımlılıkları kur
+        run: npm ci --no-audit --no-fund
+      - name: Arayüzü derle
+        run: npm run build
+      - name: Paketle (ci/paketle.mjs)
+        run: node ci/paketle.mjs
+      - name: Paketi Windows'ta baştan sona dene
+        shell: pwsh
+        run: ./ci/windows-paket-test.ps1
+      - name: Paketi ve günlüğü sakla
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: kovan-windows
+          path: |
+            paket/kovan-windows.zip
+            paket-baslat.log
+          if-no-files-found: ignore
+
+  surum:
+    name: Sürüme ekle
+    needs: paket
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: kovan-windows
+      - name: GitHub sürümünü oluştur
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ETIKET: ${{ github.ref_name }}
+        run: |
+          surum="${ETIKET#v}"
+          cp paket/kovan-windows.zip "kovan-windows-$surum.zip"
+          cat > notlar.md <<'EOF'
+          Kurulumsuz Windows paketi: Node içinde gelir; bilgisayarda Node, npm ya da internet gerekmez.
+
+          1. Zip'i indir, sağ tıkla, **Tümünü ayıkla** de (zip'in içinden çalıştırma).
+          2. Çıkan klasördeki `Baslat.cmd` dosyasına çift tıkla; tarayıcı kendiliğinden açılır.
+
+          Kod işlerinde ayrıca gerekir (pakette yok): bash (Git for Windows ile gelir), üzerinde çalışacağın projenin kendi araçları ve bir model (Claude ya da kurumun OpenAI uyumlu LLM'i). `Baslat.cmd --deneme` model istemez.
+
+          Paket GitHub'ın Windows makinesinde üretildi ve orada denendi: Node kurulu değilken açılış, deneme modunda baştan sona bir iş. Ayrıntı paketteki `BENIOKU.txt` dosyasında.
+          EOF
+          gh release create "$ETIKET" "kovan-windows-$surum.zip" --verify-tag --title "Kovan $surum (Windows)" --notes-file notlar.md

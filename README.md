@@ -271,7 +271,8 @@ Derin planlama bilerek pahalı: kod yazılmadan önce kapsam, analiz, plan ve te
 kovan/
 ├─ Baslat.command      çift tıkla (macOS)
 ├─ Baslat.cmd          çift tıkla (Windows)
-├─ ci/                 Baslat.cmd'yi gerçek Windows'ta deneyen betik (GitHub'ın Windows makinesinde koşar)
+├─ dagitim/            kurulumsuz Windows paketinin başlatıcısı ve BENİOKU'su (paketin içine girer)
+├─ ci/                 Windows paketini üreten betik; başlatıcıyı ve paketi gerçek Windows'ta deneyen betikler (GitHub'ın Windows makinesinde koşar)
 ├─ Ollama-Kur.command  Qwen hibrit için tek tık kurulum (macOS)
 ├─ kovan.yaml          ayarlar: mod, yerel motor, paralel iş, ajan soruları, ortak karar
 ├─ ajanlar/            14 ajan kartı (12 ekip üyesi, Büyük Birader ve Haritacı)
@@ -852,7 +853,7 @@ Yamayı dosya olarak açmadan, neyin değiştiğini bir editördeki gibi görür
 1. Klasörü bir yere aç, ör. `~/Projeler/kovan`.
 2. `Baslat.command`'a çift tıkla. İlk seferde npm paketlerini kurar ve arayüzü derler (~1 dk); sonra tarayıcıda `http://127.0.0.1:8765` açılır.
    - macOS "doğrulanamadı" derse: **Sistem Ayarları → Gizlilik ve Güvenlik → Yine de Aç**. Ya da Terminal'de: `cd ~/Projeler/kovan && bash Baslat.command`
-   - Windows'ta `Baslat.cmd`'ye çift tıkla; aynı işleri yapar (bkz. [Windows](#windows)).
+   - Windows'ta `Baslat.cmd`'ye çift tıkla; aynı işleri yapar (bkz. [Windows](#windows)). Node kurmadan çalıştırmak için: [kurulumsuz Windows paketi](#kurulumsuz-windows-paketi).
 3. **Yeni fikir** → "Örnekle doldur: Flora AI bakım paneli" → Akış **Tam yığın** → Mod **Deneme** → **Fikri başlat**. Token harcamadan bütün ekibi, soruları ve kararları görürsün.
    Yalın akışı denemek için "Taksit planında kalan kuruş" ya da "Merhaba dünya servisi (boş proje)", ekip akışını denemek için "Flora AI analiz kredisi" (Mini akış).
 4. Gerçek iş için mod: **Hibrit** (Ollama kuruluysa), **Hepsi Claude** ya da kod makineden çıkmamalıysa **Hepsi yerel**.
@@ -866,7 +867,7 @@ Kovan klasöründeki `Baslat.cmd`'ye çift tıkla (ya da komut isteminde `Baslat
 
 `Baslat.cmd` kendisi bir şey kurmaz; yalnızca Windows'un kendi araçlarını (cmd, `where`, `findstr`, `start`) ve Node'u kullanır. Klasörü zip olarak indirdiysen önce zip'i aç ("Tümünü ayıkla"); zip'in içinden çalıştırılırsa başlatıcı bunu söyler.
 
-**Ne denendi, ne denenmedi:** başlatıcıyı GitHub'ın Windows makinesi her gönderimde uçtan uca dener (`ci/windows-baslat-test.ps1`): boşluklu ve Türkçe harfli bir klasörde kurulum ve derleme, Kovan'ın deneme modunda açılması, açıkken ikinci başlatma, PATH'te Node yokken yaygın kurulum yerinde bulma, Node hiç yokken ve zip açılmadan verilen mesajlar. Başlatıcı orada ilk kez Aralık 2026'da açıldı. Bir kullanıcının kendi Windows bilgisayarında elle denenmedi; bir işin Windows'ta baştan sona koşması (ajanlar, testler, yama) da denenmedi.
+**Ne denendi, ne denenmedi:** başlatıcıyı GitHub'ın Windows makinesi her gönderimde uçtan uca dener (`ci/windows-baslat-test.ps1`): boşluklu ve Türkçe harfli bir klasörde kurulum ve derleme, Kovan'ın deneme modunda açılması, açıkken ikinci başlatma, PATH'te Node yokken yaygın kurulum yerinde bulma, Node hiç yokken ve zip açılmadan verilen mesajlar. Başlatıcı orada ilk kez Aralık 2026'da açıldı. Aynı deneme, açılan Kovan'da deneme modunda bir işi de baştan sona sürer (`ci/is-dene.mjs`): proje haritası, iş kartı, önce kırmızı görülen kabul testi, kod, yama orada koştu (testler bash ile, boşluklu ve Türkçe harfli klasörde). Yamanın temiz kopyaya uygulanması ve **Teslimde dene** Windows'ta henüz görülmedi. Bir kullanıcının kendi Windows bilgisayarında elle denenmedi; gerçek modelle bir iş Windows'ta hiç koşmadı.
 
 | Gerekli | Ne için | Yoksa |
 |---|---|---|
@@ -880,6 +881,25 @@ Kovan klasöründeki `Baslat.cmd`'ye çift tıkla (ya da komut isteminde `Baslat
 - Komut isteminden elle: `npm ci`, `npm run build`, `npm run deneme` ya da `npm start -- --ayar "%USERPROFILE%\.kovan\kovan.yaml"`. PowerShell `npm`'i engellerse ("running scripts is disabled") cmd kullan.
 - `Baslat.cmd hazirla` yalnızca paketleri kurar ve arayüzü derler; Kovan'ı açmaz, hata olursa tuş beklemeden çıkar (otomatik denetim için). `KOVAN_TARAYICI_ACMA` ortam değişkeni tanımlıysa başlatıcı tarayıcıyı açmaz. Port `KOVAN_PORT` ile değişir.
 - Windows'ta farklı olanlar: klasör seçme penceresi yok (yolu elle yapıştır); işletim sistemi kasası yok (anahtar bellekte, kalıcı için `anahtar_dosyasi`); **Durdur** ve süre aşımında ajanın açtığı alt süreçler kapanmayabilir.
+- Satır sonları: Windows'ta proje dosyaları çoğunlukla CRLF'dir. Değişiklik görünümünde bu satırların sonunda `\r` kalır (ekranda görünmez; GitHub'daki denemede görüldü). Kovan'ın kendi ajan döngüsündeki Edit aracı metni birebir eşleştirir: modelin LF ile yazdığı çok satırlı `old_string`, CRLF bir dosyada bulunamaz (koddan okundu, denenmedi). Düzeltilmedi.
+
+#### Kurulumsuz Windows paketi
+Node kurmadan çalıştırmak için: tek bir zip, içinde Node. Zip'i aç ("Tümünü ayıkla"), çıkan klasördeki `Baslat.cmd`'ye çift tıkla. İlk açılışta bir şey indirmez, derlemez; internet gerekmez.
+
+| Pakette | Ne |
+|---|---|
+| `Baslat.cmd` | Paketin başlatıcısı (`dagitim/Baslat.cmd`). Hiçbir şey kurmaz, npm çağırmaz; hep paketteki Node'u kullanır (bilgisayarda başka bir Node olsa da) |
+| `node\` | Node.js çalışma zamanı (`node.exe`) ve lisansı |
+| `uygulama\` | Kovan'ın kaynağı, derlenmiş arayüz, çalışma zamanı bağımlılıkları (geliştirme araçları, testler, sınav yok), örnekler |
+| `BENIOKU.txt`, `SURUM.txt` | Kısa kullanım notu; Kovan'ın ve Node'un sürümü |
+
+- **Nereden:** sürüm etiketi (`v0.8.0` gibi) gönderilince GitHub'ın Windows makinesi paketi üretir, dener ve deponun **Releases** sayfasına `kovan-windows-<sürüm>.zip` adıyla ekler. Her gönderimde de üretip dener; o paket iş akışının (**Actions → Windows paketi**) çıktılarında durur.
+- **Paketin çözmediği:** kod işlerinde `bash` (Git for Windows), üzerinde çalışacağın projenin kendi araçları (testini koşturan komut: `npm`, `mvn` …) ve bir model yine gerekir. Pakette yalnızca `node.exe` var, `npm` yok; paketteki Node PATH'e eklenmez, senin projenin testleri senin araçlarınla koşar.
+- **Veri:** işler ve proje belleği paketin içinde, `uygulama\calisma` klasöründe durur. Yeni sürüme geçerken bu klasörü yeni paketin `uygulama` klasörüne taşı; ya da dış ayarda `calisma_dizini` ile paketin dışında sabit bir yer göster.
+- **Kurum bilgisayarı:** paket de dışarıdan gelen bir programdır (`node.exe`); çalıştırılıp çalıştırılamayacağına BT karar verir. Kurumun güvenlik yazılımı `node.exe`'yi engellerse başlatıcı bunu söyler.
+- `Baslat.cmd denetle` paketi dener (dosyalar tam mı, paketteki Node çalışıyor mu, bash var mı), Kovan'ı açmaz. `--deneme`, `--port`, `KOVAN_PORT`, `KOVAN_TARAYICI_ACMA` ve `%USERPROFILE%\.kovan\kovan.yaml` depodaki başlatıcıdaki gibi çalışır.
+- **Nasıl üretilir:** `ci/paketle.mjs` (önce `npm ci` ve `npm run build`). Pakete yalnızca git'in izlediği dosyalar ve arayüzün derlemesi girer; çalışma klasörü, günlükler, izlenmeyen notlar giremez. Windows paketi Windows'ta üretilir (`node.exe` ve esbuild işletim sistemine özgü): `.github/workflows/windows-paket.yml`. Başka işletim sisteminde betik zip üretmez, yalnızca içeriği denemek için bir klasör çıkarır.
+- **Ne denendi, ne denenmedi:** paketin içeriği Mac'te denendi: paketteki klasörden, yalnızca çalışma zamanı bağımlılıklarıyla açılan Kovan'da deneme modunda bir iş baştan sona koştu. Paketin Windows'ta üretildiği, zip'in açıldığı ve `Baslat.cmd`'nin Node kurulu olmayan bir Windows'ta Kovan'ı açtığı henüz görülmedi; bunu `ci/windows-paket-test.ps1` GitHub'ın Windows makinesinde dener (zip'i boşluklu ve Türkçe harfli klasöre açar, PATH'te Node yokken açılış, paketteki Node'un kullanıldığı, bir işin baştan sona koşması, hata mesajları). Bir kullanıcı bilgisayarında elle denenmedi. Kurum içi HTTPS sertifikaları için bir şey yapılmıyor (kurum LLM'i adımında bakılacak).
 
 ---
 
@@ -1207,6 +1227,10 @@ Claude Code ile geliştiriyorsan proje kuralları ve yapı `CLAUDE.md`'de; kişi
 | "ADR biçimi: GEÇERSİZ" | Mimar'ın `kovan-adr` bloğu eksik ya da bozuk; sistem bulguyu mimara geri gönderir, genelde bir sonraki turda düzelir. Tur sınırına gelirse bulgulardaki maddeye bak (ör. "en az iki seçenek olmalı", "'calisma_bicimi' alanında bir ADR yok") |
 | Windows: "Proje dosyaları bu dosyanın yanında değil" | `Baslat.cmd` zip açılmadan içinden çalıştırıldı ya da tek başına başka yere kopyalandı. Zip'e sağ tıkla, **Tümünü ayıkla**; çıkan klasördeki `Baslat.cmd`'ye çift tıkla |
 | Windows: "Proje klasörüne geçilemedi" | Klasöre erişilemiyor (ör. kopmuş ağ sürücüsü). Klasörü yerel diske al, oradan çalıştır |
+| Windows paketi: "Paket dosyaları bu dosyanın yanında değil" | Paketin `Baslat.cmd`'si zip açılmadan içinden çalıştırıldı ya da `node` ve `uygulama` klasörleri olmadan başka yere taşındı. Zip'e sağ tıkla, **Tümünü ayıkla**; klasörü taşıyacaksan bütün olarak taşı |
+| Windows paketi: "Paket klasörüne geçilemedi" | Klasöre erişilemiyor (ör. kopmuş ağ sürücüsü). Zip'i yerel diskte bir klasöre çıkar, oradan çalıştır |
+| Windows paketi: "Paketteki Node çalıştırılamadı" | `node\node.exe` çalışmıyor: kurumun güvenlik yazılımı engelliyor olabilir (BT'ye danış) ya da dosya eksik indi (zip'i yeniden indirip aç). `Baslat.cmd denetle` aynı denetimi Kovan'ı açmadan yapar |
+| Paket üretilemedi (`ci/paketle.mjs`) | Mesaj nedeni söyler: arayüz derlenmemiş ya da eski (`npm run build`), `npm ci` başarısız (npm paket deposuna erişim), git yok (pakete yalnızca izlenen dosyalar girer), Node'un lisans dosyası yok, pakette çok uzun ya da ASCII dışı bir yol var |
 | Windows: "Node.js bulunamadı" | Node.js 22 LTS gerekli; kurum bilgisayarında BT'den ya da yazılım kataloğundan iste. Kurulduysa komut isteminde `node -v` ile dene |
 | Windows: "UYARI: bash bulunamadı" | Kovan açılır; kod işlerinde testler koşmaz. Git for Windows gerekir (kurumda BT'den iste) |
 | Windows: "bulunan bash WSL'in" | WSL'in bash'i Windows'taki Node'u görmeyebilir; Git for Windows'un bash'i gerekir |
