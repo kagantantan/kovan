@@ -36,10 +36,13 @@ describe("ci/is-dene.mjs", () => {
       expect(cikti, cikti).toContain("İş denemesi geçti.");
       expect(cikti).not.toMatch(/^\[XX\]/m);
       expect(kod).toBe(0);
-      for (const ad of ["Proje haritası çıktı", "İş baştan sona bitti", "Kabul testi önce kırmızı görüldü", "Kod yazılınca bütün testler yeşil",
-        "İşin istemine proje haritası girdi", "Yama çıktı", "Verilen klasöre dokunulmadı"]) expect(cikti).toContain(`[OK] ${ad}`);
+      for (const ad of ["Proje haritası çıktı", "İş teslim kapısına geldi", "Kabul testi önce kırmızı görüldü", "Kod yazılınca bütün testler yeşil",
+        "İşin istemine proje haritası girdi", "Yama çıktı", "Teslimde dene: komut geçici kopyada koştu", "İş kabul edildi ve bitti",
+        "Verilen klasöre dokunulmadı"]) expect(cikti).toContain(`[OK] ${ad}`);
       // Yamayı uygulama denetimi git ister; yoksa betik bunu söyler ve atlar
       expect(cikti).toMatch(/\[OK\] Yamalı projede testler yeşil|\[--\] git yok/);
+      // Bilgi satırı: Node'un klasör kopyası bu makinede çalışıyor (Windows'ta ASCII dışı yolda çöktüğü görüldü)
+      expect(cikti).toMatch(/\[--\] Node v[\d.]+ \(\w+\) klasör kopyası \(fs\.cpSync\) Türkçe harfli yolda çalışıyor/);
       // Betik aynı Kovan'da ikinci kez de koşar (harita güncelken yeniden başlatmaz)
       const ikinci = await kos(`http://127.0.0.1:${port}`, proje);
       expect(ikinci.cikti, ikinci.cikti).toContain("harita zaten günceldi");
